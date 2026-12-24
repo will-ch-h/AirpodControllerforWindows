@@ -93,7 +93,7 @@
             <Button x:Name="RenameButton" Click="OnRename" Content="Rename" />
           </StackPanel>
         </local:SettingCard>
-        <local:SettingCard x:Name="OneBudCard" Description="Allow noise cancellation while only one AirPod is in your ear" Glyph="&#xE7F6;" Header="Noise cancellation with one AirPod">
+        <local:SettingCard x:Name="OneBudCard" Glyph="&#xE7F6;" Header="Noise cancellation with one AirPod">
           <ToggleSwitch x:Name="OneBud" AutomationProperties.Name="Noise cancellation with one AirPod" Style="{StaticResource CardToggle}" Toggled="OnOneBudToggled" />
         </local:SettingCard>
 
