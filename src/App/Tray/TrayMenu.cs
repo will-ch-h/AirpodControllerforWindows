@@ -38,7 +38,7 @@ internal sealed class TrayMenu
         MenuFlyout menu = new() { ShouldConstrainToRootBounds = false };
         foreach (IReadOnlyList<TrayMenuItem> group in TrayMenuModel.Build(_session, _actions))
         {
-            if (menu.Items.Count > 0)
+            if (menu.Items.Count > 0 && group.Count > 0)
             {
                 menu.Items.Add(new MenuFlyoutSeparator());
             }
