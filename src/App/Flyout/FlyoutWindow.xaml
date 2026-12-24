@@ -7,14 +7,14 @@
   <Window.SystemBackdrop>
     <DesktopAcrylicBackdrop />
   </Window.SystemBackdrop>
-  <ScrollViewer x:Name="Root" KeyboardAcceleratorPlacementMode="Hidden">
-    <ScrollViewer.Resources>
+  <Grid x:Name="Root" KeyboardAcceleratorPlacementMode="Hidden">
+    <Grid.Resources>
       <ResourceDictionary Source="ms-appx:///Flyout/ModeSegment.xaml" />
-    </ScrollViewer.Resources>
-    <ScrollViewer.KeyboardAccelerators>
+    </Grid.Resources>
+    <Grid.KeyboardAccelerators>
       <KeyboardAccelerator Key="Escape" Invoked="OnEscape" />
-    </ScrollViewer.KeyboardAccelerators>
-    <StackPanel x:Name="Panel" SizeChanged="OnContentSizeChanged">
+    </Grid.KeyboardAccelerators>
+    <StackPanel x:Name="Panel" VerticalAlignment="Top" SizeChanged="OnContentSizeChanged">
       <ProgressBar x:Name="Busy" AutomationProperties.Name="Waiting for the AirPods" IsIndeterminate="True" />
       <StackPanel Padding="12,9,12,10" Spacing="10">
         <Grid ColumnSpacing="8">
@@ -198,5 +198,5 @@
         </Grid>
       </StackPanel>
     </StackPanel>
-  </ScrollViewer>
+  </Grid>
 </Window>

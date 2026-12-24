@@ -98,7 +98,10 @@ public sealed partial class FlyoutWindow : Window
         int margin = (int)Math.Round(MarginDip * scale);
         int width = (int)Math.Round(WidthDip * scale);
         Panel.Measure(new(WidthDip, double.PositiveInfinity));
-        int height = Math.Min((int)Math.Ceiling(Panel.DesiredSize.Height * scale) + 2, area.Height - (2 * margin));
+
+        // The window's size includes a frame that is not content. Nothing scrolls, so it has to be counted.
+        int frame = AppWindow.Size.Height - AppWindow.ClientSize.Height;
+        int height = Math.Min((int)Math.Ceiling(Panel.DesiredSize.Height * scale) + frame, area.Height - (2 * margin));
 
         int left = area.X + margin;
         int right = area.X + area.Width - width - margin;
