@@ -14,9 +14,6 @@
         <Setter Property="OffContent" Value="" />
         <Setter Property="OnContent" Value="" />
       </Style>
-      <Style x:Key="ErrorText" BasedOn="{StaticResource BodyTextBlockStyle}" TargetType="TextBlock">
-        <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
-      </Style>
       <Style TargetType="local:SettingCard">
         <Setter Property="IsTabStop" Value="False" />
         <Setter Property="Template">
@@ -30,6 +27,21 @@
                   BorderThickness="1"
                   ColumnSpacing="16"
                   CornerRadius="{ThemeResource ControlCornerRadius}">
+                <VisualStateManager.VisualStateGroups>
+                  <VisualStateGroup>
+                    <VisualState x:Name="WithDescription" />
+                    <VisualState x:Name="WithoutDescription">
+                      <VisualState.Setters>
+                        <Setter Target="DescriptionText.Visibility" Value="Collapsed" />
+                      </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="WithError">
+                      <VisualState.Setters>
+                        <Setter Target="DescriptionText.Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+                      </VisualState.Setters>
+                    </VisualState>
+                  </VisualStateGroup>
+                </VisualStateManager.VisualStateGroups>
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="Auto" />
                   <ColumnDefinition />
@@ -39,6 +51,7 @@
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                   <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="{TemplateBinding Header}" />
                   <TextBlock
+                      x:Name="DescriptionText"
                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                       Style="{ThemeResource CaptionTextBlockStyle}"
                       Text="{TemplateBinding Description}" />
@@ -101,7 +114,7 @@
 
         <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionHeader}" Text="Connection" />
         <local:SettingCard Glyph="&#xE7F5;" Header="Switch sound to AirPods when Connected">
-          <ToggleSwitch x:Name="SwitchOutput" AutomationProperties.Name="Switch sound to AirPods" Style="{StaticResource CardToggle}" Toggled="OnSettingChanged" />
+          <ToggleSwitch x:Name="SwitchOutput" AutomationProperties.Name="Switch sound to AirPods when Connected" Style="{StaticResource CardToggle}" Toggled="OnSettingChanged" />
         </local:SettingCard>
         <local:SettingCard Glyph="&#xE8BD;" Header="Show a message when AirPods connect">
           <ToggleSwitch x:Name="Popup" AutomationProperties.Name="Show a message when AirPods connect" Style="{StaticResource CardToggle}" Toggled="OnSettingChanged" />
@@ -122,9 +135,7 @@
         <local:SettingCard x:Name="VersionCard" Glyph="&#xE946;" Header="Version">
           <HyperlinkButton Content="Check for new versions" NavigateUri="https://github.com/will-ch-h/AirpodControllerforWindows/releases" />
         </local:SettingCard>
-        <local:SettingCard Description="Lets the app talk to the AirPods" Glyph="&#xE950;" Header="Driver version">
-          <TextBlock x:Name="DriverVersion" IsTextSelectionEnabled="True" Style="{ThemeResource BodyTextBlockStyle}" />
-        </local:SettingCard>
+        <local:SettingCard x:Name="DriverCard" Glyph="&#xE950;" Header="Driver version" />
         <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Header="Licences and credits">
           <TextBlock x:Name="Licences" IsTextSelectionEnabled="True" Style="{ThemeResource BodyTextBlockStyle}" />
         </Expander>

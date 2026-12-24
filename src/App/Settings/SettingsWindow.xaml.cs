@@ -141,15 +141,14 @@ public sealed partial class SettingsWindow : Window
         }
 #endif
         string version = driver.Version ?? "version unknown";
-        DriverVersion.Text = driver.Condition switch
+        DriverCard.Description = driver.Condition switch
         {
             DriverCondition.Working => driver.Version ?? "Installed, version unknown",
             DriverCondition.NotWorking => $"Error: not working ({version})",
             DriverCondition.NotInstalled => "Error: not installed",
             _ => "Unknown",
         };
-        bool failed = driver.Condition is DriverCondition.NotWorking or DriverCondition.NotInstalled;
-        DriverVersion.Style = (Style)(failed ? Root.Resources["ErrorText"] : Application.Current.Resources["BodyTextBlockStyle"]);
+        DriverCard.IsError = driver.Condition is DriverCondition.NotWorking or DriverCondition.NotInstalled;
     }
 
     private void Show(InfoBarSeverity severity, string message)
@@ -258,7 +257,7 @@ public sealed partial class SettingsWindow : Window
         CommandResult result = await _session.RenameAsync(NameBox.Text.Trim(), CancellationToken.None);
         if (result is CommandResult.Confirmed or CommandResult.SentUnconfirmed)
         {
-            Show(InfoBarSeverity.Success, "New name will take affect next connection.");
+            Show(InfoBarSeverity.Success, "New name will take effect next connection.");
         }
         else
         {

@@ -10,7 +10,11 @@ public sealed partial class SettingCard : ContentControl
         nameof(Header), typeof(string), typeof(SettingCard), new PropertyMetadata(""));
 
     public static readonly DependencyProperty DescriptionProperty = DependencyProperty.Register(
-        nameof(Description), typeof(string), typeof(SettingCard), new PropertyMetadata(""));
+        nameof(Description), typeof(string), typeof(SettingCard), new PropertyMetadata("", OnLookChanged));
+
+    /// <summary>Shows the description in the colour for errors.</summary>
+    public static readonly DependencyProperty IsErrorProperty = DependencyProperty.Register(
+        nameof(IsError), typeof(bool), typeof(SettingCard), new PropertyMetadata(false, OnLookChanged));
 
     public static readonly DependencyProperty GlyphProperty = DependencyProperty.Register(
         nameof(Glyph), typeof(string), typeof(SettingCard), new PropertyMetadata(""));
@@ -31,6 +35,12 @@ public sealed partial class SettingCard : ContentControl
         set => SetValue(DescriptionProperty, value);
     }
 
+    public bool IsError
+    {
+        get => (bool)GetValue(IsErrorProperty);
+        set => SetValue(IsErrorProperty, value);
+    }
+
     public string Glyph
     {
         get => (string)GetValue(GlyphProperty);
@@ -43,6 +53,12 @@ public sealed partial class SettingCard : ContentControl
         private set => SetValue(StateProperty, value);
     }
 
+    protected override void OnApplyTemplate()
+    {
+        base.OnApplyTemplate();
+        UpdateLook();
+    }
+
     protected override void OnContentChanged(object oldContent, object newContent)
     {
         base.OnContentChanged(oldContent, newContent);
@@ -53,4 +69,13 @@ public sealed partial class SettingCard : ContentControl
             Update();
         }
     }
+
+    private static void OnLookChanged(DependencyObject card, DependencyPropertyChangedEventArgs e) =>
+        ((SettingCard)card).UpdateLook();
+
+    // Without a description, the title is centred instead of leaving a gap below it.
+    private void UpdateLook() => VisualStateManager.GoToState(
+        this,
+        string.IsNullOrEmpty(Description) ? "WithoutDescription" : IsError ? "WithError" : "WithDescription",
+        useTransitions: false);
 }
