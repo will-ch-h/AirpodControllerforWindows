@@ -33,6 +33,12 @@ internal static class Measure
     {
         if (Environment.GetEnvironmentVariable("AIRPOD_SCENARIO") is not null)
         {
+            // The popup appears by itself.
+            if (Environment.GetEnvironmentVariable("AIRPOD_PAGE") == "popup")
+            {
+                return;
+            }
+
             // Give the script time to finish, then leave the flyout on screen to be looked at.
             await Task.Delay(2500);
             if (Environment.GetEnvironmentVariable("AIRPOD_PAGE") == "settings")

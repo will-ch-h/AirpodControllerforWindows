@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="AirpodController.App.Popup.PopupWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:flyout="using:AirpodController.App.Flyout"
+    xmlns:local="using:AirpodController.App.Popup">
+  <Window.SystemBackdrop>
+    <local:ActiveAcrylicBackdrop />
+  </Window.SystemBackdrop>
+  <Grid
+      x:Name="Panel"
+      Padding="12,10,14,10"
+      VerticalAlignment="Top"
+      ColumnSpacing="12">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition />
+      <ColumnDefinition Width="Auto" />
+    </Grid.ColumnDefinitions>
+    <Image x:Name="Picture" Width="32" Height="44" AutomationProperties.AccessibilityView="Raw" />
+    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+      <TextBlock
+          x:Name="DeviceName"
+          Style="{ThemeResource BodyStrongTextBlockStyle}"
+          TextTrimming="CharacterEllipsis"
+          TextWrapping="NoWrap" />
+      <TextBlock
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+          Style="{ThemeResource CaptionTextBlockStyle}"
+          Text="Connected" />
+    </StackPanel>
+    <StackPanel
+        Grid.Column="2"
+        VerticalAlignment="Center"
+        Orientation="Horizontal"
+        Spacing="12">
+      <flyout:BatteryView x:Name="First" />
+      <flyout:BatteryView x:Name="Second" />
+      <flyout:BatteryView x:Name="CaseBattery" />
+    </StackPanel>
+  </Grid>
+</Window>

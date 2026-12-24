@@ -109,7 +109,7 @@
 
         <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionHeader}" Text="App" />
         <local:SettingCard Description="Opens quietly in the taskbar corner when you sign in" Glyph="&#xE7E8;" Header="Start with Windows">
-          <ToggleSwitch x:Name="Startup" AutomationProperties.Name="Start with Windows" Style="{StaticResource CardToggle}" Toggled="OnSettingChanged" />
+          <ToggleSwitch x:Name="Startup" AutomationProperties.Name="Start with Windows" Style="{StaticResource CardToggle}" Toggled="OnStartupToggled" />
         </local:SettingCard>
 
         <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionHeader}" Text="About" />

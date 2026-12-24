@@ -1,5 +1,6 @@
 using AirpodController.App.Tray;
 using AirpodController.Contracts;
+using AirpodController.Platform.Autostart;
 using AirpodController.Platform.Interop;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -26,14 +27,16 @@ public sealed partial class SettingsWindow : Window
 
     private readonly IPodSession _session;
     private readonly ISettingsStore _store;
+    private readonly Autostart _autostart;
     private bool _rendering;
     private bool _oneBudPending;
     private bool _nameEdited;
 
-    internal SettingsWindow(IPodSession session, ISettingsStore store)
+    internal SettingsWindow(IPodSession session, ISettingsStore store, Autostart autostart)
     {
         _session = session;
         _store = store;
+        _autostart = autostart;
         InitializeComponent();
         Title = "AirPods settings";
         ExtendsContentIntoTitleBar = true;
@@ -123,6 +126,29 @@ public sealed partial class SettingsWindow : Window
     private async void OnSettingChanged(object sender, RoutedEventArgs e) => await SaveAsync();
 
     private async void OnPauseChanged(object sender, SelectionChangedEventArgs e) => await SaveAsync();
+
+    private async void OnStartupToggled(object sender, RoutedEventArgs e)
+    {
+        if (_rendering)
+        {
+            return;
+        }
+
+        bool wanted = Startup.IsOn;
+        AutostartResult result = await Task.Run(() => _autostart.Set(wanted));
+        if (result == AutostartResult.Done)
+        {
+            await SaveAsync();
+            return;
+        }
+
+        Show(
+            InfoBarSeverity.Warning,
+            result == AutostartResult.BlockedByUser
+                ? "This app is turned off in Windows. Turn it on in Windows Settings, under Apps > Startup."
+                : "Windows didn't allow the change.");
+        RenderSettings();
+    }
 
     private async Task SaveAsync()
     {

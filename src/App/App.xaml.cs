@@ -1,7 +1,9 @@
 using AirpodController.App.Flyout;
+using AirpodController.App.Popup;
 using AirpodController.App.Settings;
 using AirpodController.App.Tray;
 using AirpodController.Contracts;
+using AirpodController.Platform.Autostart;
 using AirpodController.Platform.Interop;
 using AirpodController.Platform.Settings;
 using Microsoft.UI.Dispatching;
@@ -14,9 +16,12 @@ public sealed partial class App : Application
     private readonly TrayIcon _tray;
     private readonly IPodSession _session;
     private readonly SettingsStore _store;
+    private readonly Autostart _autostart = new();
+    private readonly PopupPolicy _popupPolicy = new(TimeProvider.System);
     private readonly bool _startHidden;
     private FlyoutWindow? _flyout;
     private FlyoutModel? _model;
+    private PopupWindow? _popup;
     private SettingsWindow? _settings;
     private TrayMenu? _menu;
 
@@ -38,7 +43,14 @@ public sealed partial class App : Application
     }
 
     /// <summary>Created on first use, because the window costs memory that a tray-only session never needs.</summary>
-    private FlyoutWindow Flyout => _flyout ??= new FlyoutWindow(_model!, _tray, OpenSettings);
+    private FlyoutWindow Flyout
+    {
+        get
+        {
+            _popup?.Dismiss();
+            return _flyout ??= new FlyoutWindow(_model!, _tray, OpenSettings);
+        }
+    }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
@@ -52,8 +64,9 @@ public sealed partial class App : Application
         _tray.OpenRequested += () => Flyout.Open();
         _tray.MenuRequested += _menu.Show;
 
-        _session.StateChanged += state => Post(() => UpdateTooltip(state));
-        UpdateTooltip(_session.Current);
+        _session.StateChanged += state => Post(() => OnState(state));
+        OnState(_session.Current);
+        _ = SyncAutostartAsync();
 #if MEASURE
         Measure.Run(() => Flyout, OpenSettings, Quit);
 #else
@@ -64,13 +77,42 @@ public sealed partial class App : Application
 #endif
     }
 
-    private void UpdateTooltip(PodState state) => _tray.SetTooltip(TrayText.Tooltip(state));
+    private void OnState(PodState state)
+    {
+        _tray.SetTooltip(TrayText.Tooltip(state));
+
+        // Asked first, so a connection that is not announced now is not announced late either.
+        if (_popupPolicy.IsDue(state) && _store.Current.ShowConnectPopup
+            && _flyout?.AppWindow.IsVisible != true && Interruptions.AreWelcome()
+            && _model!.View is { Device: { } device } view)
+        {
+            (_popup ??= new PopupWindow(_tray)).Show(view.Title, device);
+        }
+    }
+
+    // Windows has the last word, because the user can also change this in Task Manager.
+    private async Task SyncAutostartAsync()
+    {
+        try
+        {
+            bool enabled = await Task.Run(() =>
+            {
+                _autostart.Repair();
+                return _autostart.IsEnabled;
+            });
+            await _store.SaveAsync(_store.Current with { StartWithWindows = enabled }, CancellationToken.None);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Settings shows the saved value until this works.
+        }
+    }
 
     private void OpenSettings()
     {
         if (_settings is null)
         {
-            _settings = new SettingsWindow(_session, _store);
+            _settings = new SettingsWindow(_session, _store, _autostart);
             _settings.Closed += (_, _) => _settings = null;
         }
 

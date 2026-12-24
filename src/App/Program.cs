@@ -57,6 +57,7 @@ internal static class Program
         PodAudio audio = new(session, settings, TimeProvider.System, Log.None);
         PausePolicy pause = new(
             session, settings, audio.Endpoints, new MediaControl(TimeProvider.System, Log.None), Log.None);
+        using PowerEvents power = new(session.NotifySuspending, session.NotifyResumed);
         _ = session.StartAsync(CancellationToken.None);
 
         Application.Start(callbackParams =>
