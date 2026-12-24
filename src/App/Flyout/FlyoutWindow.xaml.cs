@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using AirpodController.App.Tray;
 using AirpodController.Contracts;
 using AirpodController.Platform.Interop;
 using Microsoft.UI.Windowing;
@@ -8,7 +9,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Imaging;
-using Windows.Graphics;
 using Windows.System;
 
 namespace AirpodController.App.Flyout;
@@ -16,7 +16,6 @@ namespace AirpodController.App.Flyout;
 public sealed partial class FlyoutWindow : Window
 {
     private const int WidthDip = 336;
-    private const int MarginDip = 12;
 
     // Clicking the tray icon first takes focus, which hides the flyout, and then reports the click.
     private static readonly TimeSpan ReopenGuard = TimeSpan.FromMilliseconds(300);
@@ -84,36 +83,7 @@ public sealed partial class FlyoutWindow : Window
         WindowHelper.BringToFront(WinRT.Interop.WindowNative.GetWindowHandle(this));
     }
 
-    /// <summary>Sizes the window to its content and puts it by the tray icon, inside the work area.</summary>
-    private void Place()
-    {
-        RectInt32 icon = _tray.GetBounds() is { } b ? new(b.X, b.Y, b.Width, b.Height) : default;
-        PointInt32 anchor = new(icon.X + (icon.Width / 2), icon.Y + (icon.Height / 2));
-        DisplayArea display = icon.Width > 0
-            ? DisplayArea.GetFromPoint(anchor, DisplayAreaFallback.Nearest)
-            : DisplayArea.Primary;
-        RectInt32 area = display.WorkArea;
-        double scale = WindowHelper.GetDpiAt(area.X + (area.Width / 2), area.Y + (area.Height / 2)) / 96.0;
-
-        int margin = (int)Math.Round(MarginDip * scale);
-        int width = (int)Math.Round(WidthDip * scale);
-        Panel.Measure(new(WidthDip, double.PositiveInfinity));
-
-        // The window's size includes a frame that is not content. Nothing scrolls, so it has to be counted.
-        int frame = AppWindow.Size.Height - AppWindow.ClientSize.Height;
-        int height = Math.Min((int)Math.Ceiling(Panel.DesiredSize.Height * scale) + frame, area.Height - (2 * margin));
-
-        int left = area.X + margin;
-        int right = area.X + area.Width - width - margin;
-        int top = area.Y + margin;
-        int bottom = area.Y + area.Height - height - margin;
-
-        // The icon sits outside the work area on the taskbar's side. In the overflow panel it is inside, and
-        // the bottom edge is right then too.
-        int x = icon.Width > 0 ? Math.Clamp(anchor.X - (width / 2), left, Math.Max(left, right)) : right;
-        int y = icon.Width > 0 && anchor.Y < area.Y ? top : bottom;
-        AppWindow.MoveAndResize(new(x, y, width, height));
-    }
+    private void Place() => TrayPlacement.Place(AppWindow, _tray, Panel, WidthDip);
 
     private void Render()
     {
