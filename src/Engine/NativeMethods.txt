@@ -12,3 +12,9 @@ CM_Locate_DevNode
 CM_Get_DevNode_Property
 DEVPKEY_Device_InstanceId
 DEVPKEY_Device_ContainerId
+CM_Get_Device_ID_List_Size
+CM_Get_Device_ID_List
+CM_GETIDLIST_FILTER_ENUMERATOR
+DEVPKEY_Device_Service
+DEVPKEY_Device_ProblemCode
+CM_PROB
