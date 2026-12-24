@@ -48,10 +48,16 @@ public sealed class PausePolicy : IAsyncDisposable
     }
 
     /// <summary>How many are in an ear, or null until both sides are known.</summary>
-    private static int? CountWorn(PodState state) =>
-        state.LeftPlacement == PodPlacement.Unknown || state.RightPlacement == PodPlacement.Unknown
+    private static int? CountWorn(PodState state)
+    {
+        // A headset covers both ears, so taking it off counts as removing both.
+        (PodPlacement left, PodPlacement right) = state.HeadsetPlacement == PodPlacement.Unknown
+            ? (state.LeftPlacement, state.RightPlacement)
+            : (state.HeadsetPlacement, state.HeadsetPlacement);
+        return left == PodPlacement.Unknown || right == PodPlacement.Unknown
             ? null
-            : (state.LeftPlacement == PodPlacement.InEar ? 1 : 0) + (state.RightPlacement == PodPlacement.InEar ? 1 : 0);
+            : (left == PodPlacement.InEar ? 1 : 0) + (right == PodPlacement.InEar ? 1 : 0);
+    }
 
     private void OnState(PodState state) => _states.Writer.TryWrite(state);
 
