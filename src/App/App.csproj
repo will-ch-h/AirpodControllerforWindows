@@ -3,6 +3,8 @@
     <TargetFramework>$(WindowsTfm)</TargetFramework>
     <OutputType>WinExe</OutputType>
     <AssemblyName>AirpodController</AssemblyName>
+    <!-- The name Windows shows, for example in its list of tray icons. -->
+    <AssemblyTitle>AirPods Controller</AssemblyTitle>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <UseWinUI>true</UseWinUI>
