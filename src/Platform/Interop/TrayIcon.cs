@@ -77,6 +77,9 @@ public sealed unsafe class TrayIcon : IDisposable
     /// <summary>Right click, or the context-menu key. Carries the screen position in pixels.</summary>
     public event Action<int, int>? MenuRequested;
 
+    /// <summary>The user selected the message from <see cref="Notify"/>.</summary>
+    public event Action? NotificationSelected;
+
     /// <summary>Raised on the tray's thread after <see cref="RequestOpen"/>.</summary>
     public event Action? OpenRequested;
 
@@ -96,6 +99,17 @@ public sealed unsafe class TrayIcon : IDisposable
             _tooltip = tooltip;
             IsVisible = Show();
         }
+    }
+
+    /// <summary>Shows a Windows notification. Held back while the user does not want to be disturbed.</summary>
+    public void Notify(string title, string text)
+    {
+        NOTIFYICONDATAW data = NewData();
+        data.uFlags = NOTIFY_ICON_DATA_FLAGS.NIF_INFO;
+        data.dwInfoFlags = NOTIFY_ICON_INFOTIP_FLAGS.NIIF_INFO | NOTIFY_ICON_INFOTIP_FLAGS.NIIF_RESPECT_QUIET_TIME;
+        Copy(title, data.szInfoTitle.AsSpan());
+        Copy(text, data.szInfo.AsSpan());
+        PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_MODIFY, &data);
     }
 
     /// <summary>Where the icon is on screen, in pixels. Null if the shell will not say.</summary>
@@ -130,10 +144,7 @@ public sealed unsafe class TrayIcon : IDisposable
             | NOTIFY_ICON_DATA_FLAGS.NIF_TIP | NOTIFY_ICON_DATA_FLAGS.NIF_SHOWTIP;
         data.uCallbackMessage = CallbackMessage;
         data.hIcon = _icon;
-
-        // The last element stays zero as the terminator.
-        Span<char> tip = data.szTip.AsSpan();
-        _tooltip.AsSpan(0, Math.Min(_tooltip.Length, tip.Length - 1)).CopyTo(tip);
+        Copy(_tooltip, data.szTip.AsSpan());
 
         // Modify first: Windows also sends TaskbarCreated on a DPI change, when the icon still exists.
         if (PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_MODIFY, &data))
@@ -150,6 +161,10 @@ public sealed unsafe class TrayIcon : IDisposable
         PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_SETVERSION, &data);
         return true;
     }
+
+    // The last element stays zero as the terminator.
+    private static void Copy(string text, Span<char> target) =>
+        text.AsSpan(0, Math.Min(text.Length, target.Length - 1)).CopyTo(target);
 
     private void Redraw()
     {
@@ -201,6 +216,9 @@ public sealed unsafe class TrayIcon : IDisposable
             case PInvoke.NIN_SELECT:
             case KeySelect:
                 Selected?.Invoke();
+                break;
+            case PInvoke.NIN_BALLOONUSERCLICK:
+                NotificationSelected?.Invoke();
                 break;
             case PInvoke.WM_CONTEXTMENU:
                 // Version 4 packs signed screen coordinates into wParam.

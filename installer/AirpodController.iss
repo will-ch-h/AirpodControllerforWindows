@@ -72,6 +72,7 @@ Type: files; Name: "{localappdata}\AirpodController\keys.dat.tmp"
 Type: files; Name: "{localappdata}\AirpodController\settings.json"
 Type: files; Name: "{localappdata}\AirpodController\settings.json.new"
 Type: files; Name: "{localappdata}\AirpodController\volume.json"
+Type: files; Name: "{localappdata}\AirpodController\taskbar-hint-shown"
 Type: dirifempty; Name: "{localappdata}\AirpodController"
 
 [Code]

@@ -6,6 +6,7 @@ using AirpodController.Contracts;
 using AirpodController.Platform.Autostart;
 using AirpodController.Platform.Interop;
 using AirpodController.Platform.Settings;
+using AirpodController.Platform.Taskbar;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 
@@ -68,6 +69,10 @@ public sealed partial class App : Application
         OnState(_session.Current);
         _ = SyncAutostartAsync();
 #if MEASURE
+        if (Environment.GetEnvironmentVariable("AIRPOD_TASKBAR") is not null)
+#endif
+        _ = KeepOnTaskbarAsync();
+#if MEASURE
         Measure.Run(() => Flyout, OpenSettings, Quit);
 #else
         if (!_startHidden)
@@ -105,6 +110,49 @@ public sealed partial class App : Application
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // Settings shows the saved value until this works.
+        }
+    }
+
+    /// <summary>If the icon cannot be put on the taskbar, says once how the user can do it.</summary>
+    private async Task KeepOnTaskbarAsync()
+    {
+        TaskbarSpot spot = new();
+        IconPlace place = IconPlace.Unknown;
+
+        // Windows records a new icon shortly after it is first shown, and does not say when.
+        foreach (int seconds in (int[])[3, 12])
+        {
+            await Task.Delay(TimeSpan.FromSeconds(seconds));
+            place = await Task.Run(spot.Request);
+            if (place != IconPlace.Unknown)
+            {
+                break;
+            }
+        }
+
+        if (place != IconPlace.Taskbar && await Task.Run(IsFirstTaskbarHint))
+        {
+            _tray.NotificationSelected += async () => await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:taskbar"));
+            _tray.Notify(
+                "Keep AirPods in view",
+                "The icon is behind the arrow on the taskbar. Select this to open Windows Settings, then turn on "
+                + "AirPods Controller under Other system tray icons.");
+        }
+    }
+
+    // An empty file remembers that the hint was shown.
+    private static bool IsFirstTaskbarHint()
+    {
+        try
+        {
+            string folder = Path.GetDirectoryName(SettingsStore.DefaultPath)!;
+            Directory.CreateDirectory(folder);
+            using FileStream marker = new(Path.Combine(folder, "taskbar-hint-shown"), FileMode.CreateNew);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 
