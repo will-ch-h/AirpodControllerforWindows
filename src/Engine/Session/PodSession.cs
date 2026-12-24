@@ -162,7 +162,7 @@ public sealed class PodSession : IPodSession
 
         // Settings look the same in both directions, so decoding our own message gives the echo.
         PendingCommand command = new(packet, hasEcho ? Messages.Decode(packet) : null);
-        return _current.Link == LinkState.Connected && Post(() => Begin(command))
+        return _current.Link == LinkState.Connected && Post(() => TryBegin(command))
             ? await command.WaitAsync(ct).ConfigureAwait(false)
             : CommandResult.NotConnected;
     }
@@ -174,31 +174,59 @@ public sealed class PodSession : IPodSession
     {
         await foreach (Action work in _queue.Reader.ReadAllAsync().ConfigureAwait(false))
         {
-            work();
+            try
+            {
+                work();
+            }
+            catch (Exception e)
+            {
+                // One failure must not stop the session. The connection may be half updated, so start it afresh.
+                LogFailure("A queued action failed", e);
+                if (_link is { } link)
+                {
+                    End(link, "internal error");
+                }
+            }
         }
 
-        await _lastLinkWork.ConfigureAwait(false);
+        await _lastLinkWork.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         _stopped.TrySetResult();
+    }
+
+    // The log itself may be what is failing, for example on a full disk.
+    private void LogFailure(string message, Exception failure)
+    {
+        try
+        {
+            _log.Write(LogLevel.Error, Area, message, failure);
+        }
+        catch (Exception)
+        {
+            // Nowhere left to report it.
+        }
     }
 
     private void Start(TaskCompletionSource ready)
     {
-        if (_disposed == 0)
+        try
         {
-            PublishIdle();
-            _watcher.Changed += change => Post(() => OnDeviceChanged(change));
-            try
+            if (_disposed == 0)
             {
+                PublishIdle();
+                _watcher.Changed += change => Post(() => OnDeviceChanged(change));
+
                 // A refusal is logged by the watcher and leaves the session disconnected.
                 _watcher.Start();
             }
-            catch (ObjectDisposedException)
-            {
-                // Disposed between the check and here.
-            }
         }
-
-        ready.TrySetResult();
+        catch (ObjectDisposedException)
+        {
+            // Disposed between the check and here.
+        }
+        finally
+        {
+            ready.TrySetResult();
+        }
     }
 
     private void OnDeviceChanged(DeviceChange change)
@@ -248,7 +276,7 @@ public sealed class PodSession : IPodSession
     private async Task RunLinkAsync(Link link, Task previous)
     {
         // Opening a channel while the last one is still closing would fail.
-        await previous.ConfigureAwait(false);
+        await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         try
         {
             OpenResult open = await _opener.OpenAsync(link.Device, link.Stopped).ConfigureAwait(false);
@@ -272,7 +300,7 @@ public sealed class PodSession : IPodSession
         }
         catch (Exception e)
         {
-            _log.Write(LogLevel.Error, Area, "The connection failed", e);
+            LogFailure("The connection failed", e);
             End(link, "unexpected error");
         }
     }
@@ -376,6 +404,20 @@ public sealed class PodSession : IPodSession
                 Write(link, Commands.Subscribe.ToArray());
             }
         });
+    }
+
+    private void TryBegin(PendingCommand command)
+    {
+        try
+        {
+            Begin(command);
+        }
+        catch (Exception)
+        {
+            // The loop reports it; here the caller only needs an answer.
+            command.Finish(CommandResult.NotConnected);
+            throw;
+        }
     }
 
     private void Begin(PendingCommand command)
@@ -553,7 +595,7 @@ public sealed class PodSession : IPodSession
             }
             catch (Exception e)
             {
-                _log.Write(LogLevel.Error, Area, "An event handler failed", e);
+                LogFailure("An event handler failed", e);
             }
         }
     }
