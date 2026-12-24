@@ -14,8 +14,8 @@ internal sealed class DeviceWatcher(IDeviceInterfaces interfaces, Log log) : IDe
     private const string Area = "watcher";
 
     private readonly DeviceLocator _locator = new(interfaces);
-    private readonly Channel<(string Path, bool Present)> _reports =
-        Channel.CreateUnbounded<(string, bool)>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly Channel<Report> _reports =
+        Channel.CreateUnbounded<Report>(new UnboundedChannelOptions { SingleReader = true });
 
     private readonly Lock _gate = new();
     private IDisposable? _subscription;
@@ -34,7 +34,7 @@ internal sealed class DeviceWatcher(IDeviceInterfaces interfaces, Log log) : IDe
                 throw new InvalidOperationException("The watcher is already started.");
             }
 
-            _subscription = interfaces.Subscribe((path, present) => _reports.Writer.TryWrite((path, present)));
+            _subscription = interfaces.Subscribe((path, present) => _reports.Writer.TryWrite(new Report(path, present)));
             if (_subscription is null)
             {
                 log.Write(LogLevel.Error, Area, "Windows refused device notifications");
@@ -46,6 +46,16 @@ internal sealed class DeviceWatcher(IDeviceInterfaces interfaces, Log log) : IDe
 
         _ = Task.Run(PumpAsync);
         return true;
+    }
+
+    public Task RefreshAsync()
+    {
+        lock (_gate)
+        {
+            // Queued behind earlier reports, so the answer is compared with everything already known.
+            TaskCompletionSource done = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            return _started && _reports.Writer.TryWrite(new Report(Refreshed: done)) ? done.Task : Task.CompletedTask;
+        }
     }
 
     public void Dispose()
@@ -65,14 +75,38 @@ internal sealed class DeviceWatcher(IDeviceInterfaces interfaces, Log log) : IDe
     private async Task PumpAsync()
     {
         Dictionary<string, PodDevice> present = new(StringComparer.OrdinalIgnoreCase);
-        foreach (string path in _locator.ListPresent())
+        Compare(present);
+        await foreach (Report report in _reports.Reader.ReadAllAsync().ConfigureAwait(false))
         {
-            Apply(present, path, arrived: true);
+            if (report.Refreshed is { } done)
+            {
+                Compare(present);
+                done.TrySetResult();
+            }
+            else
+            {
+                Apply(present, report.Path, report.Present);
+            }
+        }
+    }
+
+    // Reports what is new or gone. If Windows cannot say, what is known stays.
+    private void Compare(Dictionary<string, PodDevice> present)
+    {
+        if (_disposed || _locator.ListPresent() is not { } listed)
+        {
+            return;
         }
 
-        await foreach ((string path, bool arrived) in _reports.Reader.ReadAllAsync().ConfigureAwait(false))
+        HashSet<string> now = new(listed, StringComparer.OrdinalIgnoreCase);
+        foreach (string path in present.Keys.Where(p => !now.Contains(p)).ToList())
         {
-            Apply(present, path, arrived);
+            Apply(present, path, arrived: false);
+        }
+
+        foreach (string path in listed)
+        {
+            Apply(present, path, arrived: true);
         }
     }
 
@@ -110,4 +144,7 @@ internal sealed class DeviceWatcher(IDeviceInterfaces interfaces, Log log) : IDe
             log.Write(LogLevel.Error, Area, "A device handler failed", e);
         }
     }
+
+    /// <summary>A change to one path, or a request to compare everything if <paramref name="Refreshed"/> is set.</summary>
+    private readonly record struct Report(string Path = "", bool Present = false, TaskCompletionSource? Refreshed = null);
 }

@@ -15,4 +15,10 @@ public interface IDeviceWatcher : IDisposable
 
     /// <summary>Reports devices already present as arrivals, then every change. False if Windows refused.</summary>
     bool Start();
+
+    /// <summary>
+    /// Asks Windows again what is present and reports the differences as changes, for use after sleep, when
+    /// notifications can be missed. Completes after the last of them has been raised. Never throws.
+    /// </summary>
+    Task RefreshAsync();
 }

@@ -6,7 +6,8 @@ namespace AirpodController.Engine.Transport;
 /// <remarks>Ported from winl2capsocket.cpp:35-99, with the container id added.</remarks>
 internal sealed partial class DeviceLocator(IDeviceInterfaces interfaces)
 {
-    public IReadOnlyList<string> ListPresent() => [.. interfaces.ListPresent().Where(IsPodPath)];
+    /// <summary>Null if Windows could not say, which is not the same as nothing being there.</summary>
+    public IReadOnlyList<string>? ListPresent() => interfaces.ListPresent()?.Where(IsPodPath).ToList();
 
     public PodDevice Describe(string path) => new(path, interfaces.FindContainerId(path));
 

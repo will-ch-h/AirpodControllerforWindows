@@ -3,8 +3,8 @@ namespace AirpodController.Engine.Transport;
 /// <summary>What Windows knows about the driver's device interfaces. Paths contain the address: never log them.</summary>
 internal interface IDeviceInterfaces
 {
-    /// <summary>The interfaces present now; empty if there are none or the query failed.</summary>
-    IReadOnlyList<string> ListPresent();
+    /// <summary>The interfaces present now, or null if the query failed.</summary>
+    IReadOnlyList<string>? ListPresent();
 
     Guid? FindContainerId(string path);
 

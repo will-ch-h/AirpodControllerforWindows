@@ -13,7 +13,8 @@ public sealed class DeviceInterfacesTests
     public void Lists_present_interfaces_with_their_container()
     {
         DeviceInterfaces disks = new(Disks);
-        IReadOnlyList<string> paths = disks.ListPresent();
+        IReadOnlyList<string>? paths = disks.ListPresent();
+        Assert.IsNotNull(paths);
         Assert.IsNotEmpty(paths);
         foreach (string path in paths)
         {
@@ -26,7 +27,7 @@ public sealed class DeviceInterfacesTests
     public void Unknown_class_and_path_give_nothing()
     {
         DeviceInterfaces none = new(new Guid("0f2a3a52-6f0e-4a0b-9a44-5d0c4a1b7e11"));
-        Assert.IsEmpty(none.ListPresent());
+        Assert.AreEqual(0, none.ListPresent()?.Count);
         Assert.IsNull(none.FindContainerId(@"\\?\nothing#here"));
         Assert.IsNull(none.FindContainerId(""));
     }

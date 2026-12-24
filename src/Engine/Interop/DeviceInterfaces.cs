@@ -23,7 +23,7 @@ internal sealed unsafe class DeviceInterfaces(Guid interfaceClass) : IDeviceInte
     // Offsets in CM_NOTIFY_EVENT_DATA for a device interface.
     private const int LinkOffset = 24;
 
-    public IReadOnlyList<string> ListPresent()
+    public IReadOnlyList<string>? ListPresent()
     {
         Guid id = interfaceClass;
         const CM_GET_DEVICE_INTERFACE_LIST_FLAGS Present =
@@ -36,7 +36,7 @@ internal sealed unsafe class DeviceInterfaces(Guid interfaceClass) : IDeviceInte
             if (PInvoke.CM_Get_Device_Interface_List_Size(&length, &id, default, Present) != CONFIGRET.CR_SUCCESS
                 || length is 0 or > MaxListChars)
             {
-                return [];
+                return null;
             }
 
             char[] list = new char[length];
@@ -53,11 +53,11 @@ internal sealed unsafe class DeviceInterfaces(Guid interfaceClass) : IDeviceInte
 
             if (result != CONFIGRET.CR_BUFFER_SMALL)
             {
-                return [];
+                return null;
             }
         }
 
-        return [];
+        return null;
     }
 
     public Guid? FindContainerId(string path)
