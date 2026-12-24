@@ -1,6 +1,7 @@
 #if MEASURE
 using System.Diagnostics;
 using System.Globalization;
+using AirpodController.App.Flyout;
 using Microsoft.UI.Xaml.Media;
 
 namespace AirpodController.App;
@@ -28,8 +29,16 @@ internal static class Measure
         }
     }
 
-    public static async void Run(MainWindow window, Action exit)
+    public static async void Run(FlyoutWindow window, Action exit)
     {
+        if (Environment.GetEnvironmentVariable("AIRPOD_SCENARIO") is not null)
+        {
+            // Give the script time to finish, then leave the flyout on screen to be looked at.
+            await Task.Delay(2500);
+            window.Open();
+            return;
+        }
+
         // What the first click would have to wait for if XAML were loaded on demand.
         Add("xaml_start_ms", Stopwatch.GetElapsedTime(s_trayShown).TotalMilliseconds);
         await Task.Delay(1500);
@@ -67,7 +76,7 @@ internal static class Measure
     }
 
     // From the click to the second frame callback: the first frame has then been handed to the compositor.
-    private static async Task<double> OpenAsync(MainWindow window)
+    private static async Task<double> OpenAsync(FlyoutWindow window)
     {
         TaskCompletionSource done = new();
         int frames = 0;

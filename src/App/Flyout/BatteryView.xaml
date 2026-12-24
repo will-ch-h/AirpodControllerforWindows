@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="AirpodController.App.Flyout.BatteryView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel x:Name="Root" HorizontalAlignment="Center" AutomationProperties.AccessibilityView="Raw" Spacing="2">
+    <!-- Colours live in visual states so they follow theme and contrast changes while the flyout is open. -->
+    <VisualStateManager.VisualStateGroups>
+      <VisualStateGroup>
+        <VisualState x:Name="High">
+          <VisualState.Setters>
+            <Setter Target="Ring.Foreground" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+          </VisualState.Setters>
+        </VisualState>
+        <VisualState x:Name="Medium">
+          <VisualState.Setters>
+            <Setter Target="Ring.Foreground" Value="{ThemeResource SystemFillColorCautionBrush}" />
+          </VisualState.Setters>
+        </VisualState>
+        <VisualState x:Name="Low">
+          <VisualState.Setters>
+            <Setter Target="Ring.Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+          </VisualState.Setters>
+        </VisualState>
+        <VisualState x:Name="Unknown">
+          <VisualState.Setters>
+            <Setter Target="Level.Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+          </VisualState.Setters>
+        </VisualState>
+      </VisualStateGroup>
+    </VisualStateManager.VisualStateGroups>
+    <Grid x:Name="Gauge">
+      <ProgressRing
+          x:Name="Ring"
+          Width="64"
+          Height="64"
+          AutomationProperties.AccessibilityView="Raw"
+          Background="{ThemeResource ControlStrongFillColorDisabledBrush}"
+          IsIndeterminate="False" />
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+        <FontIcon
+            x:Name="Bolt"
+            FontSize="10"
+            Glyph="&#xE945;"
+            Visibility="Collapsed" />
+        <TextBlock x:Name="Level" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+      </StackPanel>
+    </Grid>
+    <TextBlock
+        x:Name="Label"
+        Margin="0,6,0,0"
+        HorizontalAlignment="Center"
+        Style="{ThemeResource BodyTextBlockStyle}" />
+    <TextBlock
+        x:Name="Detail"
+        HorizontalAlignment="Center"
+        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+        Style="{ThemeResource CaptionTextBlockStyle}" />
+  </StackPanel>
+</UserControl>

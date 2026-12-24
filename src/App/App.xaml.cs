@@ -1,3 +1,4 @@
+using AirpodController.App.Flyout;
 using AirpodController.App.Settings;
 using AirpodController.App.Tray;
 using AirpodController.Contracts;
@@ -11,7 +12,7 @@ public sealed partial class App : Application
     private readonly TrayIcon _tray;
     private readonly IPodSession _session;
     private readonly bool _startHidden;
-    private MainWindow? _flyout;
+    private FlyoutWindow? _flyout;
     private SettingsWindow? _settings;
     private TrayMenu? _menu;
 
@@ -24,12 +25,16 @@ public sealed partial class App : Application
         DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
 #if MEASURE
         UnhandledException += (_, e) => Measure.Failed(e.Exception);
+        if (Enum.TryParse(Environment.GetEnvironmentVariable("AIRPOD_THEME"), out ApplicationTheme theme))
+        {
+            RequestedTheme = theme;
+        }
 #endif
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        _flyout = new MainWindow(_session);
+        _flyout = new FlyoutWindow(_session, _tray, OpenSettings);
         _menu = new TrayMenu(_session, new(_flyout.Open, OpenSettings, Quit));
         _tray.Selected += _flyout.Toggle;
         _tray.OpenRequested += _flyout.Open;

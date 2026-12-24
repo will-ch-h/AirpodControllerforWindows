@@ -38,7 +38,14 @@ internal static class Program
 #endif
 
         // Phase 2 replaces the simulator with the real session.
+#if MEASURE
+        // Lets a developer look at one simulated state.
+        FakePodSession session = new(
+            Enum.TryParse(Environment.GetEnvironmentVariable("AIRPOD_SCENARIO"), out FakeScenario scenario)
+                ? scenario : FakeScenario.Connect);
+#else
         FakePodSession session = new();
+#endif
         _ = session.StartAsync(CancellationToken.None);
 
         Application.Start(callbackParams =>
