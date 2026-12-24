@@ -14,6 +14,9 @@
         <Setter Property="OffContent" Value="" />
         <Setter Property="OnContent" Value="" />
       </Style>
+      <Style x:Key="ErrorText" BasedOn="{StaticResource BodyTextBlockStyle}" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+      </Style>
       <Style TargetType="local:SettingCard">
         <Setter Property="IsTabStop" Value="False" />
         <Setter Property="Template">
@@ -100,7 +103,7 @@
         <local:SettingCard Description="Makes them the output device when they connect" Glyph="&#xE7F5;" Header="Switch sound to AirPods">
           <ToggleSwitch x:Name="SwitchOutput" AutomationProperties.Name="Switch sound to AirPods" Style="{StaticResource CardToggle}" Toggled="OnSettingChanged" />
         </local:SettingCard>
-        <local:SettingCard Description="Shows the battery briefly in the middle of the screen" Glyph="&#xE8BD;" Header="Show a message when AirPods connect">
+        <local:SettingCard Description="Shows the battery briefly at the bottom of the screen" Glyph="&#xE8BD;" Header="Show a message when AirPods connect">
           <ToggleSwitch x:Name="Popup" AutomationProperties.Name="Show a message when AirPods connect" Style="{StaticResource CardToggle}" Toggled="OnSettingChanged" />
         </local:SettingCard>
 
@@ -118,6 +121,9 @@
         <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionHeader}" Text="About" />
         <local:SettingCard x:Name="VersionCard" Glyph="&#xE946;" Header="Version">
           <HyperlinkButton Content="Check for new versions" NavigateUri="https://github.com/will-ch-h/AirpodControllerforWindows/releases" />
+        </local:SettingCard>
+        <local:SettingCard Description="Lets the app talk to the AirPods" Glyph="&#xE950;" Header="Driver version">
+          <TextBlock x:Name="DriverVersion" IsTextSelectionEnabled="True" Style="{ThemeResource BodyTextBlockStyle}" />
         </local:SettingCard>
         <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Header="Licences and credits">
           <TextBlock x:Name="Licences" IsTextSelectionEnabled="True" Style="{ThemeResource BodyTextBlockStyle}" />

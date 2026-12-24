@@ -1,5 +1,6 @@
 using AirpodController.App.Tray;
 using AirpodController.Contracts;
+using AirpodController.Engine.Transport;
 using AirpodController.Platform.Autostart;
 using AirpodController.Platform.Interop;
 using Microsoft.UI.Windowing;
@@ -57,6 +58,15 @@ public sealed partial class SettingsWindow : Window
         };
         RenderDevice();
         RenderSettings();
+
+        // Coming back to this window is when a driver may have been installed or removed.
+        Activated += async (_, e) =>
+        {
+            if (e.WindowActivationState != WindowActivationState.Deactivated)
+            {
+                await ShowDriverAsync();
+            }
+        };
     }
 
     private static string Describe(CommandResult result) => result switch
@@ -117,6 +127,27 @@ public sealed partial class SettingsWindow : Window
         Startup.IsOn = settings.StartWithWindows;
         TransparencyChoice.SelectedIndex = (int)settings.Transparency;
         _rendering = false;
+    }
+
+    private async Task ShowDriverAsync()
+    {
+        DriverInfo driver = await Task.Run(DriverInfo.Read);
+#if MEASURE
+        if (_session.Current.Link == LinkState.NoDriver)
+        {
+            driver = new(DriverCondition.NotInstalled, null);
+        }
+#endif
+        string version = driver.Version ?? "version unknown";
+        DriverVersion.Text = driver.Condition switch
+        {
+            DriverCondition.Working => driver.Version ?? "Installed, version unknown",
+            DriverCondition.NotWorking => $"Error: not working ({version})",
+            DriverCondition.NotInstalled => "Error: not installed",
+            _ => "Unknown",
+        };
+        bool failed = driver.Condition is DriverCondition.NotWorking or DriverCondition.NotInstalled;
+        DriverVersion.Style = (Style)(failed ? Root.Resources["ErrorText"] : Application.Current.Resources["BodyTextBlockStyle"]);
     }
 
     private void Show(InfoBarSeverity severity, string message)
