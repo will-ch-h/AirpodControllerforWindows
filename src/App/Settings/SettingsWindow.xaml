@@ -1,13 +1,125 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Shell only. Task B3 adds the settings. -->
 <Window
     x:Class="AirpodController.App.Settings.SettingsWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:AirpodController.App.Settings">
   <Window.SystemBackdrop>
     <MicaBackdrop />
   </Window.SystemBackdrop>
-  <Grid Padding="36,24">
-    <TextBlock Style="{ThemeResource TitleTextBlockStyle}" Text="Settings" />
+  <Grid>
+    <Grid.Resources>
+      <Style x:Key="SectionHeader" BasedOn="{StaticResource BodyStrongTextBlockStyle}" TargetType="TextBlock">
+        <Setter Property="Margin" Value="1,24,0,2" />
+      </Style>
+      <Style x:Key="CardToggle" BasedOn="{StaticResource DefaultToggleSwitchStyle}" TargetType="ToggleSwitch">
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="OffContent" Value="" />
+        <Setter Property="OnContent" Value="" />
+      </Style>
+      <Style TargetType="local:SettingCard">
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="local:SettingCard">
+              <Grid
+                  MinHeight="68"
+                  Padding="16,12"
+                  Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                  BorderThickness="1"
+                  ColumnSpacing="16"
+                  CornerRadius="{ThemeResource ControlCornerRadius}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <FontIcon FontSize="20" Glyph="{TemplateBinding Glyph}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="{TemplateBinding Header}" />
+                  <TextBlock
+                      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Text="{TemplateBinding Description}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12">
+                  <TextBlock
+                      VerticalAlignment="Center"
+                      AutomationProperties.AccessibilityView="Raw"
+                      Style="{ThemeResource BodyTextBlockStyle}"
+                      Text="{TemplateBinding State}" />
+                  <ContentPresenter VerticalAlignment="Center" />
+                </StackPanel>
+              </Grid>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+    </Grid.Resources>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition />
+    </Grid.RowDefinitions>
+    <TitleBar x:Name="AppTitleBar" Title="AirPods settings" />
+    <ScrollViewer Grid.Row="1">
+      <StackPanel MaxWidth="1000" Padding="36,0,36,36" Spacing="4">
+        <TextBlock AutomationProperties.HeadingLevel="Level1" Style="{ThemeResource TitleTextBlockStyle}" Text="Settings" />
+        <InfoBar x:Name="Message" Margin="0,12,0,0" />
+
+        <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionHeader}" Text="Your AirPods" />
+        <local:SettingCard x:Name="NameCard" Description="Shown in Windows after the AirPods next connect" Glyph="&#xE8AC;" Header="Name">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBox
+                x:Name="NameBox"
+                Width="200"
+                AutomationProperties.Name="Name"
+                KeyDown="OnNameKeyDown"
+                MaxLength="32"
+                TextChanged="OnNameChanged" />
+            <Button x:Name="RenameButton" Click="OnRename" Content="Rename" />
+          </StackPanel>
+        </local:SettingCard>
+        <local:SettingCard x:Name="OneBudCard" Description="Allow noise cancellation while only one AirPod is in your ear" Glyph="&#xE7F6;" Header="Noise cancellation with one AirPod">
+          <ToggleSwitch x:Name="OneBud" AutomationProperties.Name="Noise cancellation with one AirPod" Style="{StaticResource CardToggle}" Toggled="OnOneBudToggled" />
+        </local:SettingCard>
+
+        <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionHeader}" Text="Listening" />
+        <local:SettingCard Description="Pauses what is playing when you take AirPods out" Glyph="&#xE769;" Header="Pause media">
+          <ComboBox x:Name="Pause" MinWidth="200" AutomationProperties.Name="Pause media" SelectionChanged="OnPauseChanged">
+            <x:String>When one is removed</x:String>
+            <x:String>When both are removed</x:String>
+            <x:String>Never</x:String>
+          </ComboBox>
+        </local:SettingCard>
+        <local:SettingCard Description="Continues when you put the AirPods back in, if this app paused it" Glyph="&#xE768;" Header="Resume media">
+          <ToggleSwitch x:Name="Resume" AutomationProperties.Name="Resume media" Style="{StaticResource CardToggle}" Toggled="OnSettingChanged" />
+        </local:SettingCard>
+        <local:SettingCard Description="Needs Conversation Awareness to be on" Glyph="&#xE767;" Header="Lower the volume while I speak">
+          <ToggleSwitch x:Name="Duck" AutomationProperties.Name="Lower the volume while I speak" Style="{StaticResource CardToggle}" Toggled="OnSettingChanged" />
+        </local:SettingCard>
+
+        <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionHeader}" Text="Connection" />
+        <local:SettingCard Description="Makes them the output device when they connect" Glyph="&#xE7F5;" Header="Switch sound to AirPods">
+          <ToggleSwitch x:Name="SwitchOutput" AutomationProperties.Name="Switch sound to AirPods" Style="{StaticResource CardToggle}" Toggled="OnSettingChanged" />
+        </local:SettingCard>
+        <local:SettingCard Description="Shows the battery briefly above the taskbar" Glyph="&#xE8BD;" Header="Show a message when AirPods connect">
+          <ToggleSwitch x:Name="Popup" AutomationProperties.Name="Show a message when AirPods connect" Style="{StaticResource CardToggle}" Toggled="OnSettingChanged" />
+        </local:SettingCard>
+
+        <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionHeader}" Text="App" />
+        <local:SettingCard Description="Opens quietly in the taskbar corner when you sign in" Glyph="&#xE7E8;" Header="Start with Windows">
+          <ToggleSwitch x:Name="Startup" AutomationProperties.Name="Start with Windows" Style="{StaticResource CardToggle}" Toggled="OnSettingChanged" />
+        </local:SettingCard>
+
+        <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionHeader}" Text="About" />
+        <local:SettingCard x:Name="VersionCard" Glyph="&#xE946;" Header="Version">
+          <HyperlinkButton Content="Check for new versions" NavigateUri="https://github.com/will-ch-h/AirpodControllerforWindows/releases" />
+        </local:SettingCard>
+        <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Header="Licences and credits">
+          <TextBlock x:Name="Licences" IsTextSelectionEnabled="True" Style="{ThemeResource BodyTextBlockStyle}" />
+        </Expander>
+      </StackPanel>
+    </ScrollViewer>
   </Grid>
 </Window>

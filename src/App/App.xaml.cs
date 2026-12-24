@@ -3,6 +3,7 @@ using AirpodController.App.Settings;
 using AirpodController.App.Tray;
 using AirpodController.Contracts;
 using AirpodController.Platform.Interop;
+using AirpodController.Platform.Settings;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 
@@ -15,6 +16,7 @@ public sealed partial class App : Application
     private readonly bool _startHidden;
     private FlyoutWindow? _flyout;
     private FlyoutModel? _model;
+    private SettingsStore? _store;
     private SettingsWindow? _settings;
     private TrayMenu? _menu;
 
@@ -42,6 +44,8 @@ public sealed partial class App : Application
         DispatcherQueue ui = DispatcherQueue.GetForCurrentThread();
         void Post(Action action) => ui.TryEnqueue(() => action());
 
+        _store = new SettingsStore(Log.None);
+
         // The model starts now so it can remember the last battery. Its window waits for the first click.
         _model = new FlyoutModel(_session, Post);
         _menu = new TrayMenu(_session, new(() => Flyout.Open(), OpenSettings, Quit));
@@ -52,7 +56,7 @@ public sealed partial class App : Application
         _session.StateChanged += state => Post(() => UpdateTooltip(state));
         UpdateTooltip(_session.Current);
 #if MEASURE
-        Measure.Run(() => Flyout, Quit);
+        Measure.Run(() => Flyout, OpenSettings, Quit);
 #else
         if (!_startHidden)
         {
@@ -67,7 +71,7 @@ public sealed partial class App : Application
     {
         if (_settings is null)
         {
-            _settings = new SettingsWindow();
+            _settings = new SettingsWindow(_session, _store!);
             _settings.Closed += (_, _) => _settings = null;
         }
 

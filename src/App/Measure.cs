@@ -29,13 +29,21 @@ internal static class Measure
         }
     }
 
-    public static async void Run(Func<FlyoutWindow> flyout, Action exit)
+    public static async void Run(Func<FlyoutWindow> flyout, Action openSettings, Action exit)
     {
         if (Environment.GetEnvironmentVariable("AIRPOD_SCENARIO") is not null)
         {
             // Give the script time to finish, then leave the flyout on screen to be looked at.
             await Task.Delay(2500);
-            flyout().Open();
+            if (Environment.GetEnvironmentVariable("AIRPOD_PAGE") == "settings")
+            {
+                openSettings();
+            }
+            else
+            {
+                flyout().Open();
+            }
+
             return;
         }
 

@@ -1,12 +1,206 @@
+using AirpodController.App.Tray;
+using AirpodController.Contracts;
+using AirpodController.Platform.Interop;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Windows.Graphics;
+using Windows.System;
 
 namespace AirpodController.App.Settings;
 
 public sealed partial class SettingsWindow : Window
 {
-    public SettingsWindow()
+    private const string LicenceText =
+        """
+        This app is free software under the GNU General Public License, version 3. It comes with no warranty.
+
+        Based on LibrePods by Kavish Devar and contributors, and on its Windows port, both GPL-3.0.
+        Driver work by Tblob18, based on Microsoft's Bluetooth sample.
+
+        Uses .NET and the Windows App SDK by Microsoft.
+
+        AirPods is a trademark of Apple Inc. This app is not made or endorsed by Apple.
+        """;
+
+    private readonly IPodSession _session;
+    private readonly ISettingsStore _store;
+    private bool _rendering;
+    private bool _oneBudPending;
+    private bool _nameEdited;
+
+    internal SettingsWindow(IPodSession session, ISettingsStore store)
     {
+        _session = session;
+        _store = store;
         InitializeComponent();
-        Title = "Settings";
+        Title = "AirPods settings";
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(AppTitleBar);
+        SizeToScreen();
+
+        VersionCard.Description = typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3) ?? "Unknown";
+        Licences.Text = LicenceText;
+
+        session.StateChanged += OnStateChanged;
+        store.Changed += OnStoreChanged;
+        Closed += (_, _) =>
+        {
+            session.StateChanged -= OnStateChanged;
+            store.Changed -= OnStoreChanged;
+        };
+        RenderDevice();
+        RenderSettings();
+    }
+
+    private static string Describe(CommandResult result) => result switch
+    {
+        CommandResult.NotConnected => "The AirPods aren't connected.",
+        CommandResult.Rejected => "The AirPods can't use that value.",
+        _ => "The AirPods didn't answer. Try again.",
+    };
+
+    private void SizeToScreen()
+    {
+        double scale = WindowHelper.GetDpi(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
+        RectInt32 area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+        int width = Math.Min((int)(760 * scale), area.Width);
+        int height = Math.Min((int)(820 * scale), area.Height);
+        AppWindow.MoveAndResize(
+            new(area.X + ((area.Width - width) / 2), area.Y + ((area.Height - height) / 2), width, height));
+    }
+
+    private void OnStateChanged(PodState state) => DispatcherQueue.TryEnqueue(RenderDevice);
+
+    private void OnStoreChanged(AppSettings settings) => DispatcherQueue.TryEnqueue(RenderSettings);
+
+    private void RenderDevice()
+    {
+        PodState state = _session.Current;
+        bool connected = state.Link == LinkState.Connected;
+        _rendering = true;
+        NameBox.IsEnabled = connected;
+        if (!_nameEdited)
+        {
+            NameBox.Text = state.Name is null ? "" : TrayText.CleanName(state.Name);
+        }
+
+        RenameButton.IsEnabled = connected && _nameEdited && !string.IsNullOrWhiteSpace(NameBox.Text);
+
+        // Hidden only when connected AirPods do not report it, such as AirPods Max.
+        OneBudCard.Visibility = connected && state.OneBudAnc is null ? Visibility.Collapsed : Visibility.Visible;
+        OneBud.IsEnabled = connected && !_oneBudPending;
+        if (!_oneBudPending)
+        {
+            OneBud.IsOn = state.OneBudAnc ?? false;
+        }
+
+        _rendering = false;
+    }
+
+    private void RenderSettings()
+    {
+        AppSettings settings = _store.Current;
+        _rendering = true;
+        Pause.SelectedIndex = (int)settings.Pause;
+        Resume.IsOn = settings.ResumeOnInsert;
+        Resume.IsEnabled = settings.Pause != PauseBehavior.Never;
+        Duck.IsOn = settings.DuckOnSpeech;
+        SwitchOutput.IsOn = settings.SwitchOutputOnConnect;
+        Popup.IsOn = settings.ShowConnectPopup;
+        Startup.IsOn = settings.StartWithWindows;
+        _rendering = false;
+    }
+
+    private void Show(InfoBarSeverity severity, string message)
+    {
+        Message.Severity = severity;
+        Message.Message = message;
+        Message.IsOpen = true;
+    }
+
+    private async void OnSettingChanged(object sender, RoutedEventArgs e) => await SaveAsync();
+
+    private async void OnPauseChanged(object sender, SelectionChangedEventArgs e) => await SaveAsync();
+
+    private async Task SaveAsync()
+    {
+        if (_rendering)
+        {
+            return;
+        }
+
+        AppSettings settings = new(
+            (PauseBehavior)Pause.SelectedIndex,
+            Resume.IsOn,
+            SwitchOutput.IsOn,
+            Duck.IsOn,
+            Popup.IsOn,
+            Startup.IsOn);
+        try
+        {
+            await _store.SaveAsync(settings, CancellationToken.None);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Show(InfoBarSeverity.Error, "The change couldn't be saved. Check that the disk isn't full.");
+        }
+
+        // Also puts the controls back if saving failed.
+        RenderSettings();
+    }
+
+    private async void OnOneBudToggled(object sender, RoutedEventArgs e)
+    {
+        if (_rendering || _oneBudPending)
+        {
+            return;
+        }
+
+        _oneBudPending = true;
+        OneBud.IsEnabled = false;
+        CommandResult result = await _session.SetOneBudAncAsync(OneBud.IsOn, CancellationToken.None);
+        _oneBudPending = false;
+        if (result is not (CommandResult.Confirmed or CommandResult.SentUnconfirmed))
+        {
+            Show(InfoBarSeverity.Warning, Describe(result));
+        }
+
+        RenderDevice();
+    }
+
+    private void OnNameChanged(object sender, TextChangedEventArgs e)
+    {
+        // TextChanged arrives after the change, when _rendering is already false, so compare instead.
+        string shown = _session.Current.Name is { } name ? TrayText.CleanName(name) : "";
+        _nameEdited = NameBox.Text != shown;
+        RenameButton.IsEnabled = _nameEdited && NameBox.IsEnabled && !string.IsNullOrWhiteSpace(NameBox.Text);
+    }
+
+    private async void OnNameKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter && RenameButton.IsEnabled)
+        {
+            e.Handled = true;
+            await RenameAsync();
+        }
+    }
+
+    private async void OnRename(object sender, RoutedEventArgs e) => await RenameAsync();
+
+    private async Task RenameAsync()
+    {
+        RenameButton.IsEnabled = false;
+        CommandResult result = await _session.RenameAsync(NameBox.Text.Trim(), CancellationToken.None);
+        if (result is CommandResult.Confirmed or CommandResult.SentUnconfirmed)
+        {
+            Show(InfoBarSeverity.Success, "New name sent. It appears after the AirPods next connect.");
+        }
+        else
+        {
+            Show(InfoBarSeverity.Warning, Describe(result));
+            RenderDevice();
+        }
     }
 }
