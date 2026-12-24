@@ -22,10 +22,13 @@ internal static class TrayPlacement
 
         int margin = (int)Math.Round(MarginDip * scale);
         int width = (int)Math.Round(widthDip * scale);
-        content.Measure(new(widthDip, double.PositiveInfinity));
 
-        // The window's size includes a frame that is not content. Nothing scrolls, so it has to be counted.
-        int frame = window.Size.Height - window.ClientSize.Height;
+        // The window's size includes a frame that is not content. Nothing scrolls, so it has to be counted. Its
+        // width matters too: text that just fits without it wraps to another line with it.
+        SizeInt32 outer = window.Size;
+        SizeInt32 inner = window.ClientSize;
+        content.Measure(new((width - (outer.Width - inner.Width)) / scale, double.PositiveInfinity));
+        int frame = outer.Height - inner.Height;
         int height = Math.Min(
             (int)Math.Ceiling(content.DesiredSize.Height * scale) + frame, area.Height - (2 * margin));
 
