@@ -40,3 +40,16 @@ SetWindowLongPtr
 GetWindowLongPtr
 GetDpiForMonitor
 MonitorFromPoint
+CoCreateInstance
+CoTaskMemFree
+MMDeviceEnumerator
+IMMDeviceEnumerator
+IMMDeviceCollection
+IMMDevice
+IMMNotificationClient
+IPropertyStore
+PropVariantClear
+DEVICE_STATE
+PKEY_AudioEndpoint_FormFactor
+EndpointFormFactor
+IAudioEndpointVolume
