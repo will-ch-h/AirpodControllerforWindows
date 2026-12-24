@@ -1,5 +1,8 @@
+using AirpodController.Contracts;
 using AirpodController.Contracts.Testing;
+using AirpodController.Platform.Audio;
 using AirpodController.Platform.Interop;
+using AirpodController.Platform.Settings;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
@@ -46,17 +49,24 @@ internal static class Program
 #else
         FakePodSession session = new();
 #endif
+        SettingsStore settings = new(Log.None);
+        PodAudio audio = new(session, settings, TimeProvider.System, Log.None);
         _ = session.StartAsync(CancellationToken.None);
 
         Application.Start(callbackParams =>
         {
             SynchronizationContext.SetSynchronizationContext(
                 new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
-            _ = new App(tray, session, startHidden);
+            _ = new App(tray, session, settings, startHidden);
         });
 
         // Bounded, so a stuck device can never keep the process alive after the user quits.
-        Task.Run(async () => await session.DisposeAsync()).Wait(TimeSpan.FromSeconds(2));
+        // Audio goes first, because it may have a volume to give back.
+        Task.Run(async () =>
+        {
+            await audio.DisposeAsync();
+            await session.DisposeAsync();
+        }).Wait(TimeSpan.FromSeconds(2));
     }
 
     // There is no UI thread to block yet. The redirect runs on the pool because it needs a non-STA thread.

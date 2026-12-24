@@ -13,17 +13,18 @@ public sealed partial class App : Application
 {
     private readonly TrayIcon _tray;
     private readonly IPodSession _session;
+    private readonly SettingsStore _store;
     private readonly bool _startHidden;
     private FlyoutWindow? _flyout;
     private FlyoutModel? _model;
-    private SettingsStore? _store;
     private SettingsWindow? _settings;
     private TrayMenu? _menu;
 
-    public App(TrayIcon tray, IPodSession session, bool startHidden)
+    public App(TrayIcon tray, IPodSession session, SettingsStore store, bool startHidden)
     {
         _tray = tray;
         _session = session;
+        _store = store;
         _startHidden = startHidden;
         InitializeComponent();
         DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
@@ -43,8 +44,6 @@ public sealed partial class App : Application
     {
         DispatcherQueue ui = DispatcherQueue.GetForCurrentThread();
         void Post(Action action) => ui.TryEnqueue(() => action());
-
-        _store = new SettingsStore(Log.None);
 
         // The model starts now so it can remember the last battery. Its window waits for the first click.
         _model = new FlyoutModel(_session, Post);
@@ -71,7 +70,7 @@ public sealed partial class App : Application
     {
         if (_settings is null)
         {
-            _settings = new SettingsWindow(_session, _store!);
+            _settings = new SettingsWindow(_session, _store);
             _settings.Closed += (_, _) => _settings = null;
         }
 
