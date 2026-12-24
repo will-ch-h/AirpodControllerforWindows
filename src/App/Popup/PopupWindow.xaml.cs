@@ -8,7 +8,7 @@ using Microsoft.UI.Xaml;
 
 namespace AirpodController.App.Popup;
 
-/// <summary>Shows for 4 seconds, in the middle of the screen, that the AirPods connected. Never takes focus.</summary>
+/// <summary>Shows for 4 seconds, at the bottom centre of the screen, that the AirPods connected. Never takes focus.</summary>
 /// <remarks>Replaces AirPodsConnectPopup.qml.</remarks>
 public sealed partial class PopupWindow : Window
 {

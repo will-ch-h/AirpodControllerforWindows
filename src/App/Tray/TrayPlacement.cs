@@ -14,7 +14,7 @@ internal static class TrayPlacement
     public static void Place(AppWindow window, TrayIcon tray, UIElement content, int widthDip) =>
         Place(window, tray, content, widthDip, isCentered: false);
 
-    /// <summary>Puts the window in the middle of the screen.</summary>
+    /// <summary>Halfway across the screen, with its outer edge level with that of a window placed by the icon.</summary>
     public static void Center(AppWindow window, TrayIcon tray, UIElement content, int widthDip) =>
         Place(window, tray, content, widthDip, isCentered: true);
 
@@ -40,13 +40,6 @@ internal static class TrayPlacement
         int height = Math.Min(
             (int)Math.Ceiling(content.DesiredSize.Height * scale) + frame, area.Height - (2 * margin));
 
-        if (isCentered)
-        {
-            window.MoveAndResize(
-                new(area.X + ((area.Width - width) / 2), area.Y + ((area.Height - height) / 2), width, height));
-            return;
-        }
-
         int left = area.X + margin;
         int right = area.X + area.Width - width - margin;
         int top = area.Y + margin;
@@ -55,6 +48,11 @@ internal static class TrayPlacement
         // The icon sits outside the work area on the taskbar's side. In the overflow panel it is inside, and
         // the bottom edge is right then too.
         int x = icon.Width > 0 ? Math.Clamp(anchor.X - (width / 2), left, Math.Max(left, right)) : right;
+        if (isCentered)
+        {
+            x = area.X + ((area.Width - width) / 2);
+        }
+
         int y = icon.Width > 0 && anchor.Y < area.Y ? top : bottom;
         window.MoveAndResize(new(x, y, width, height));
     }
