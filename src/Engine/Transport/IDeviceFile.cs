@@ -30,6 +30,12 @@ internal interface IDeviceFile
     void Close();
 }
 
+internal interface IDeviceFileOpener
+{
+    /// <summary>Can block for as long as the driver likes. Never throws; returns null and a Win32 error instead.</summary>
+    IDeviceFile? Open(string path, out uint error);
+}
+
 internal static class Win32Error
 {
     public const uint Success = 0;
