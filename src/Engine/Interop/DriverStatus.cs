@@ -1,4 +1,6 @@
+using System.Buffers;
 using AirpodController.Engine.Transport;
+using Microsoft.Win32;
 using Windows.Win32;
 using Windows.Win32.Devices.DeviceAndDriverInstallation;
 using Windows.Win32.Devices.Properties;
@@ -18,27 +20,88 @@ internal sealed unsafe class DriverStatus : IDriverStatus
     // Far above any real list; anything larger is treated as an error.
     private const int MaxListChars = 1 << 20;
 
+    // Far above any real version, such as 19.57.43.736.
+    private const int MaxVersionChars = 64;
+
+    private static readonly SearchValues<char> VersionChars = SearchValues.Create("0123456789.");
+
+    // The driver's service, under its old and its new name.
+    private static readonly string[] ServiceKeys =
+    [
+        @"SYSTEM\CurrentControlSet\Services\BthEchoSampleCli",
+        @"SYSTEM\CurrentControlSet\Services\L2capBridge",
+    ];
+
     public bool IsDriverMissing()
     {
         // Every paired set has a node, so one working driver is enough to say it is installed.
         bool missing = false;
-        foreach (string id in ListBluetoothNodes())
+        foreach (string id in ListPodNodes() ?? [])
         {
-            if (id.StartsWith(NodePrefix, StringComparison.OrdinalIgnoreCase) && HasDriver(id) is { } hasDriver)
+            switch (Inspect(id, out _))
             {
-                if (hasDriver)
-                {
+                case DriverCondition.Working:
                     return false;
-                }
-
-                missing = true;
+                case DriverCondition.NotInstalled or DriverCondition.NotWorking:
+                    missing = true;
+                    break;
             }
         }
 
         return missing;
     }
 
-    private static List<string> ListBluetoothNodes()
+    /// <summary>The best driver found on any paired set. Can throw if the registry cannot be read.</summary>
+    public static DriverInfo ReadInfo()
+    {
+        if (ListPodNodes() is not { } ids)
+        {
+            return default;
+        }
+
+        if (ids.Count == 0)
+        {
+            return new DriverInfo(IsServiceRegistered() ? DriverCondition.Working : DriverCondition.NotInstalled, null);
+        }
+
+        DriverInfo best = default;
+        foreach (string id in ids)
+        {
+            // The conditions are declared from worst to best.
+            DriverCondition condition = Inspect(id, out uint node);
+            if (condition > best.Condition)
+            {
+                best = new DriverInfo(
+                    condition, condition == DriverCondition.NotInstalled ? null : ReadVersion(node));
+            }
+        }
+
+        return best;
+    }
+
+    private static bool IsServiceRegistered()
+    {
+        foreach (string name in ServiceKeys)
+        {
+            using RegistryKey? key = Registry.LocalMachine.OpenSubKey(name, writable: false);
+            if (key is not null)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Null if Windows could not list the nodes.
+    private static List<string>? ListPodNodes()
+    {
+        List<string>? ids = ListBluetoothNodes();
+        ids?.RemoveAll(id => !id.StartsWith(NodePrefix, StringComparison.OrdinalIgnoreCase));
+        return ids;
+    }
+
+    private static List<string>? ListBluetoothNodes()
     {
         // The list can grow between the two calls, so allow a few attempts.
         for (int attempt = 0; attempt < 5; attempt++)
@@ -50,7 +113,7 @@ internal sealed unsafe class DriverStatus : IDriverStatus
                         != CONFIGRET.CR_SUCCESS
                     || length is 0 or > MaxListChars)
                 {
-                    return [];
+                    return null;
                 }
 
                 char[] list = new char[length];
@@ -68,25 +131,25 @@ internal sealed unsafe class DriverStatus : IDriverStatus
 
                 if (result != CONFIGRET.CR_BUFFER_SMALL)
                 {
-                    return [];
+                    return null;
                 }
             }
         }
 
-        return [];
+        return null;
     }
 
-    // Null if the node cannot be read, for example because it was just unpaired.
-    private static bool? HasDriver(string id)
+    // Unknown if the node cannot be read, for example because it was just unpaired.
+    private static DriverCondition Inspect(string id, out uint node)
     {
-        uint node;
+        fixed (uint* found = &node)
         fixed (char* name = id)
         {
             // Phantom also finds nodes that are paired but not connected now.
-            if (PInvoke.CM_Locate_DevNode(&node, new PWSTR(name), CM_LOCATE_DEVNODE_FLAGS.CM_LOCATE_DEVNODE_PHANTOM)
+            if (PInvoke.CM_Locate_DevNode(found, new PWSTR(name), CM_LOCATE_DEVNODE_FLAGS.CM_LOCATE_DEVNODE_PHANTOM)
                 != CONFIGRET.CR_SUCCESS)
             {
-                return null;
+                return DriverCondition.Unknown;
             }
         }
 
@@ -94,21 +157,21 @@ internal sealed unsafe class DriverStatus : IDriverStatus
         DEVPROPKEY key = PInvoke.DEVPKEY_Device_Service;
         DEVPROPTYPE type;
         uint size = 0;
-        CONFIGRET found = PInvoke.CM_Get_DevNode_Property(node, &key, &type, null, &size, 0);
-        if (found == CONFIGRET.CR_NO_SUCH_VALUE)
+        CONFIGRET result = PInvoke.CM_Get_DevNode_Property(node, &key, &type, null, &size, 0);
+        if (result == CONFIGRET.CR_NO_SUCH_VALUE)
         {
-            return false;
+            return DriverCondition.NotInstalled;
         }
 
-        if (found != CONFIGRET.CR_BUFFER_SMALL)
+        if (result != CONFIGRET.CR_BUFFER_SMALL)
         {
-            return null;
+            return DriverCondition.Unknown;
         }
 
         // One character is only the terminator.
         if (type != DEVPROPTYPE.DEVPROP_TYPE_STRING || size <= sizeof(char))
         {
-            return false;
+            return DriverCondition.NotInstalled;
         }
 
         key = PInvoke.DEVPKEY_Device_ProblemCode;
@@ -121,6 +184,26 @@ internal sealed unsafe class DriverStatus : IDriverStatus
 
         // These two only mean that the AirPods are not connected now.
         return !hasProblemCode
-            || (CM_PROB)problem is 0 or CM_PROB.CM_PROB_PHANTOM or CM_PROB.CM_PROB_DEVICE_NOT_THERE;
+            || (CM_PROB)problem is 0 or CM_PROB.CM_PROB_PHANTOM or CM_PROB.CM_PROB_DEVICE_NOT_THERE
+                ? DriverCondition.Working
+                : DriverCondition.NotWorking;
+    }
+
+    // Null if there is no version, or if it is not plain digits and dots.
+    private static string? ReadVersion(uint node)
+    {
+        char* buffer = stackalloc char[MaxVersionChars];
+        DEVPROPKEY key = PInvoke.DEVPKEY_Device_DriverVersion;
+        DEVPROPTYPE type;
+        uint size = MaxVersionChars * sizeof(char);
+        if (PInvoke.CM_Get_DevNode_Property(node, &key, &type, (byte*)buffer, &size, 0) != CONFIGRET.CR_SUCCESS
+            || type != DEVPROPTYPE.DEVPROP_TYPE_STRING
+            || size > MaxVersionChars * sizeof(char))
+        {
+            return null;
+        }
+
+        ReadOnlySpan<char> version = new ReadOnlySpan<char>(buffer, (int)(size / sizeof(char))).TrimEnd('\0');
+        return version.IsEmpty || version.ContainsAnyExcept(VersionChars) ? null : version.ToString();
     }
 }

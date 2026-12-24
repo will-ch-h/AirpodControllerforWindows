@@ -17,6 +17,7 @@ CM_Get_Device_ID_List
 CM_GETIDLIST_FILTER_ENUMERATOR
 DEVPKEY_Device_Service
 DEVPKEY_Device_ProblemCode
+DEVPKEY_Device_DriverVersion
 CM_PROB
 CryptProtectData
 CryptUnprotectData
