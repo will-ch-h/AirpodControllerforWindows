@@ -40,13 +40,15 @@ internal sealed class PodStateBuilder
         _primary = primary;
         _ear = ear;
 
-        // Sides stay unknown until both messages have arrived. AirPods Max have no left or right.
+        // Placements stay unknown until both messages have arrived. AirPods Max have no left or right.
         return (primary, ear) switch
         {
             (BatteryPart.Left, not null) =>
                 state with { LeftPlacement = ear.Primary, RightPlacement = ear.Secondary },
             (BatteryPart.Right, not null) =>
                 state with { LeftPlacement = ear.Secondary, RightPlacement = ear.Primary },
+            (BatteryPart.Headset, not null) =>
+                state with { HeadsetPlacement = ear.Primary },
             _ => state,
         };
     }
