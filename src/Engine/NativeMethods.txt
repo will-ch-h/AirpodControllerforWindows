@@ -3,3 +3,12 @@ ReadFile
 WriteFile
 GENERIC_ACCESS_RIGHTS
 CancelIoEx
+CM_Register_Notification
+CM_Unregister_Notification
+CM_Get_Device_Interface_List_Size
+CM_Get_Device_Interface_List
+CM_Get_Device_Interface_Property
+CM_Locate_DevNode
+CM_Get_DevNode_Property
+DEVPKEY_Device_InstanceId
+DEVPKEY_Device_ContainerId
