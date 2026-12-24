@@ -18,3 +18,7 @@ CM_GETIDLIST_FILTER_ENUMERATOR
 DEVPKEY_Device_Service
 DEVPKEY_Device_ProblemCode
 CM_PROB
+CryptProtectData
+CryptUnprotectData
+CRYPTPROTECT_UI_FORBIDDEN
+LocalFree

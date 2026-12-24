@@ -18,6 +18,17 @@ internal sealed partial class DeviceLocator(IDeviceInterfaces interfaces)
     internal static bool IsPodPath(string path) =>
         path.StartsWith(@"\\?\", StringComparison.Ordinal) && Address().IsMatch(path);
 
+    /// <summary>The 12 digits of the address in a path, or empty. Never log it.</summary>
+    internal static ReadOnlySpan<char> AddressIn(string path)
+    {
+        foreach (ValueMatch match in Address().EnumerateMatches(path))
+        {
+            return path.AsSpan(match.Index + 1, 12);
+        }
+
+        return default;
+    }
+
     [GeneratedRegex("&[0-9a-f]{12}_c", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Address();
 }
