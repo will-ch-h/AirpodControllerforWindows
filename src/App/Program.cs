@@ -2,6 +2,7 @@ using AirpodController.Contracts;
 using AirpodController.Contracts.Testing;
 using AirpodController.Platform.Audio;
 using AirpodController.Platform.Interop;
+using AirpodController.Platform.Media;
 using AirpodController.Platform.Settings;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -51,6 +52,8 @@ internal static class Program
 #endif
         SettingsStore settings = new(Log.None);
         PodAudio audio = new(session, settings, TimeProvider.System, Log.None);
+        PausePolicy pause = new(
+            session, settings, audio.Endpoints, new MediaControl(TimeProvider.System, Log.None), Log.None);
         _ = session.StartAsync(CancellationToken.None);
 
         Application.Start(callbackParams =>
@@ -65,6 +68,7 @@ internal static class Program
         Task.Run(async () =>
         {
             await audio.DisposeAsync();
+            await pause.DisposeAsync();
             await session.DisposeAsync();
         }).Wait(TimeSpan.FromSeconds(2));
     }
