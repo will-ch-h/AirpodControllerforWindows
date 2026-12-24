@@ -43,6 +43,24 @@ public sealed class LogTests
     }
 
     [TestMethod]
+    public void State_as_text_leaves_out_the_name_and_container()
+    {
+        Guid container = Guid.NewGuid();
+        PodState state = PodState.Empty with
+        {
+            Name = "Sam's AirPods",
+            ContainerId = container,
+            Left = new(85, true),
+            Mode = ListeningMode.Adaptive,
+        };
+        string text = $"{state}";
+        Assert.DoesNotContain("Sam", text);
+        Assert.DoesNotContain(container.ToString(), text);
+        StringAssert.Contains(text, "left 85+");
+        StringAssert.Contains(text, "mode Adaptive");
+    }
+
+    [TestMethod]
     public void Default_log_is_off() => Assert.IsFalse(Log.None.IsEnabled);
 
     private sealed class CapturingLog : Log

@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace AirpodController.Contracts;
 
 public enum LinkState { NoDriver, Disconnected, Connecting, Connected }
@@ -71,4 +73,16 @@ public sealed record PodState
         Name = Name,
         Model = Model,
     };
+
+    /// <summary>
+    /// Leaves out <see cref="Name"/> and <see cref="ContainerId"/>, so a state that reaches a log identifies nobody.
+    /// </summary>
+    public override string ToString() =>
+        $"{nameof(PodState)} {{ {Link}, {Source}, {Model}, left {Text(Left)} {LeftPlacement}, "
+        + $"right {Text(Right)} {RightPlacement}, case {Text(Case)}, headset {Text(Headset)}, mode {Mode}, "
+        + $"adaptive {AdaptiveLevel?.ToString(CultureInfo.InvariantCulture) ?? "?"}, "
+        + $"awareness {ConversationAwareness?.ToString() ?? "?"}, one bud {OneBudAnc?.ToString() ?? "?"} }}";
+
+    private static string Text(BatteryLevel level) =>
+        (level.Percent?.ToString(CultureInfo.InvariantCulture) ?? "?") + (level.Charging ? "+" : "");
 }
