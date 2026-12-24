@@ -24,6 +24,7 @@ public enum PodModel
     AirPodsPro,
     AirPodsPro2Lightning,
     AirPodsPro2UsbC,
+    AirPodsPro3,
     AirPodsMaxLightning,
     AirPodsMaxUsbC,
 }
@@ -55,6 +56,10 @@ public sealed record PodState
 
     public PodPlacement LeftPlacement { get; init; }
     public PodPlacement RightPlacement { get; init; }
+
+    /// <summary>AirPods Max only: InEar means worn. The other two stay unknown for that model.</summary>
+    public PodPlacement HeadsetPlacement { get; init; }
+
     public ListeningMode Mode { get; init; }
 
     /// <summary>0 to 100, or null when unknown.</summary>
@@ -79,7 +84,7 @@ public sealed record PodState
     /// </summary>
     public override string ToString() =>
         $"{nameof(PodState)} {{ {Link}, {Source}, {Model}, left {Text(Left)} {LeftPlacement}, "
-        + $"right {Text(Right)} {RightPlacement}, case {Text(Case)}, headset {Text(Headset)}, mode {Mode}, "
+        + $"right {Text(Right)} {RightPlacement}, case {Text(Case)}, headset {Text(Headset)} {HeadsetPlacement}, mode {Mode}, "
         + $"adaptive {AdaptiveLevel?.ToString(CultureInfo.InvariantCulture) ?? "?"}, "
         + $"awareness {ConversationAwareness?.ToString() ?? "?"}, one bud {OneBudAnc?.ToString() ?? "?"} }}";
 
