@@ -38,6 +38,9 @@ internal static class Program
         }
 #endif
 
+        // Lets the installer notice that the app is running. Never waited on.
+        using Mutex running = new(initiallyOwned: false, "AirpodController.Running");
+
         // The tray comes first so it is usable before XAML has loaded anything.
         using TrayIcon tray = new("AirPods");
         instance.Activated += (_, _) => tray.RequestOpen();
