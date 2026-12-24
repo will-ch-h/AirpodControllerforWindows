@@ -21,12 +21,16 @@ public enum PodModel
     AirPods3,
     AirPods4,
     AirPods4Anc,
+
+    /// <summary>With either case; they do the same things.</summary>
+    AirPods5,
     AirPodsPro,
     AirPodsPro2Lightning,
     AirPodsPro2UsbC,
     AirPodsPro3,
     AirPodsMaxLightning,
     AirPodsMaxUsbC,
+    AirPodsMax2,
 }
 
 /// <param name="Percent">0 to 100, or null when unknown. Never use 0 to mean unknown.</param>
