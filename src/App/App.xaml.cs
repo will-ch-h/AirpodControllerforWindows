@@ -48,7 +48,7 @@ public sealed partial class App : Application
         get
         {
             _popup?.Dismiss();
-            return _flyout ??= new FlyoutWindow(_model!, _tray, OpenSettings);
+            return _flyout ??= new FlyoutWindow(_model!, _tray, _store, OpenSettings);
         }
     }
 
@@ -86,7 +86,7 @@ public sealed partial class App : Application
             && _flyout?.AppWindow.IsVisible != true && Interruptions.AreWelcome()
             && _model!.View is { Device: { } device } view)
         {
-            (_popup ??= new PopupWindow(_tray)).Show(view.Title, device);
+            (_popup ??= new PopupWindow(_tray, _store)).Show(view.Title, device);
         }
     }
 

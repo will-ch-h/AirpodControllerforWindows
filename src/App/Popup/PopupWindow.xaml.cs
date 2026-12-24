@@ -1,5 +1,6 @@
 using AirpodController.App.Flyout;
 using AirpodController.App.Tray;
+using AirpodController.Contracts;
 using AirpodController.Platform.Interop;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
@@ -18,11 +19,12 @@ public sealed partial class PopupWindow : Window
     private readonly TrayIcon _tray;
     private readonly DispatcherQueueTimer _hide;
 
-    internal PopupWindow(TrayIcon tray)
+    internal PopupWindow(TrayIcon tray, ISettingsStore settings)
     {
         _tray = tray;
         InitializeComponent();
         Title = "AirPods connected";
+        Transparency.Attach(this, Root, settings, "SolidPopupStyle", () => new ActiveAcrylicBackdrop());
 
         // Do not cast AppWindow.Presenter: it throws under Native AOT, and nothing warns about it at build time.
         OverlappedPresenter presenter = OverlappedPresenter.Create();

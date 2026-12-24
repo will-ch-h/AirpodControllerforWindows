@@ -6,6 +6,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 using Windows.System;
 
@@ -39,6 +40,7 @@ public sealed partial class SettingsWindow : Window
         _autostart = autostart;
         InitializeComponent();
         Title = "AirPods settings";
+        Transparency.Attach(this, Root, store, "SolidWindowStyle", () => new MicaBackdrop());
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         SizeToScreen();
@@ -113,6 +115,7 @@ public sealed partial class SettingsWindow : Window
         SwitchOutput.IsOn = settings.SwitchOutputOnConnect;
         Popup.IsOn = settings.ShowConnectPopup;
         Startup.IsOn = settings.StartWithWindows;
+        TransparencyChoice.SelectedIndex = (int)settings.Transparency;
         _rendering = false;
     }
 
@@ -125,7 +128,7 @@ public sealed partial class SettingsWindow : Window
 
     private async void OnSettingChanged(object sender, RoutedEventArgs e) => await SaveAsync();
 
-    private async void OnPauseChanged(object sender, SelectionChangedEventArgs e) => await SaveAsync();
+    private async void OnChoiceChanged(object sender, SelectionChangedEventArgs e) => await SaveAsync();
 
     private async void OnStartupToggled(object sender, RoutedEventArgs e)
     {
@@ -163,7 +166,8 @@ public sealed partial class SettingsWindow : Window
             SwitchOutput.IsOn,
             Duck.IsOn,
             Popup.IsOn,
-            Startup.IsOn);
+            Startup.IsOn,
+            (TransparencyEffects)TransparencyChoice.SelectedIndex);
         try
         {
             await _store.SaveAsync(settings, CancellationToken.None);

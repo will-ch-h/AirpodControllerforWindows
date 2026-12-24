@@ -92,7 +92,8 @@ public sealed class SettingsStore : ISettingsStore
             {
                 using FileStream stream = file.OpenRead();
                 if (JsonSerializer.Deserialize(stream, SettingsJson.Default.AppSettings) is { } settings
-                    && Enum.IsDefined(settings.Pause))
+                    && Enum.IsDefined(settings.Pause)
+                    && Enum.IsDefined(settings.Transparency))
                 {
                     return settings;
                 }

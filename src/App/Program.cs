@@ -56,7 +56,13 @@ internal static class Program
 #else
         PodSession session = new(TimeProvider.System, Log.None);
 #endif
+#if MEASURE
+        // Keeps a developer's try-outs away from the user's own settings.
+        SettingsStore settings = new(
+            Environment.GetEnvironmentVariable("AIRPOD_SETTINGS") ?? SettingsStore.DefaultPath, Log.None);
+#else
         SettingsStore settings = new(Log.None);
+#endif
         PodAudio audio = new(session, settings, TimeProvider.System, Log.None);
         PausePolicy pause = new(
             session, settings, audio.Endpoints, new MediaControl(TimeProvider.System, Log.None), Log.None);

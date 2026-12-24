@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.System;
 
@@ -28,12 +29,13 @@ public sealed partial class FlyoutWindow : Window
     private long _hiddenAt;
     private bool _rendering;
 
-    internal FlyoutWindow(FlyoutModel model, TrayIcon tray, Action openSettings)
+    internal FlyoutWindow(FlyoutModel model, TrayIcon tray, ISettingsStore settings, Action openSettings)
     {
         _tray = tray;
         _openSettings = openSettings;
         InitializeComponent();
         Title = "AirPods";
+        Transparency.Attach(this, Root, settings, "SolidPopupStyle", () => new DesktopAcrylicBackdrop());
         _segments =
         [
             (ModeOff, ListeningMode.Off),
