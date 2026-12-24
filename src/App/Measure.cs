@@ -29,32 +29,32 @@ internal static class Measure
         }
     }
 
-    public static async void Run(FlyoutWindow window, Action exit)
+    public static async void Run(Func<FlyoutWindow> flyout, Action exit)
     {
         if (Environment.GetEnvironmentVariable("AIRPOD_SCENARIO") is not null)
         {
             // Give the script time to finish, then leave the flyout on screen to be looked at.
             await Task.Delay(2500);
-            window.Open();
+            flyout().Open();
             return;
         }
 
-        // What the first click would have to wait for if XAML were loaded on demand.
+        // Runs behind the tray icon, which is already usable.
         Add("xaml_start_ms", Stopwatch.GetElapsedTime(s_trayShown).TotalMilliseconds);
         await Task.Delay(1500);
         AddMemory("never_opened_mb");
-        Add("first_open_ms", await OpenAsync(window));
+        Add("first_open_ms", await OpenAsync(flyout));
         await Task.Delay(500);
 
         for (int i = 0; i < 3; i++)
         {
-            window.Toggle();
+            flyout().Toggle();
             await Task.Delay(300);
-            Add("warm_open_ms", await OpenAsync(window));
+            Add("warm_open_ms", await OpenAsync(flyout));
             await Task.Delay(300);
         }
 
-        window.Toggle();
+        flyout().Toggle();
         await Task.Delay(1500);
         AddMemory("hidden_again_mb");
 
@@ -76,7 +76,7 @@ internal static class Measure
     }
 
     // From the click to the second frame callback: the first frame has then been handed to the compositor.
-    private static async Task<double> OpenAsync(FlyoutWindow window)
+    private static async Task<double> OpenAsync(Func<FlyoutWindow> flyout)
     {
         TaskCompletionSource done = new();
         int frames = 0;
@@ -90,7 +90,7 @@ internal static class Measure
         }
 
         long start = Stopwatch.GetTimestamp();
-        window.Toggle();
+        flyout().Toggle();
         CompositionTarget.Rendering += OnRendering;
         await done.Task;
         return Stopwatch.GetElapsedTime(start).TotalMilliseconds;

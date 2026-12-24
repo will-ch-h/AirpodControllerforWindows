@@ -3,10 +3,13 @@ using AirpodController.Contracts;
 using AirpodController.Platform.Interop;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics;
+using Windows.System;
 
 namespace AirpodController.App.Flyout;
 
@@ -21,18 +24,24 @@ public sealed partial class FlyoutWindow : Window
     private readonly FlyoutModel _model;
     private readonly TrayIcon _tray;
     private readonly Action _openSettings;
-    private readonly BatteryView[] _batteries;
-    private ListeningMode[] _modes = [];
+    private readonly (RadioButton Button, ListeningMode Mode)[] _segments;
+    private PodImages? _images;
     private long _hiddenAt;
     private bool _rendering;
 
-    public FlyoutWindow(IPodSession session, TrayIcon tray, Action openSettings)
+    internal FlyoutWindow(FlyoutModel model, TrayIcon tray, Action openSettings)
     {
         _tray = tray;
         _openSettings = openSettings;
         InitializeComponent();
         Title = "AirPods";
-        _batteries = [Battery0, Battery1, Battery2];
+        _segments =
+        [
+            (ModeOff, ListeningMode.Off),
+            (ModeTransparency, ListeningMode.Transparency),
+            (ModeAdaptive, ListeningMode.Adaptive),
+            (ModeNoiseCancellation, ListeningMode.NoiseCancellation),
+        ];
 
         // Do not cast AppWindow.Presenter: it throws under Native AOT, and nothing warns about it at build time.
         OverlappedPresenter presenter = OverlappedPresenter.Create();
@@ -50,7 +59,7 @@ public sealed partial class FlyoutWindow : Window
         };
         Activated += OnActivated;
 
-        _model = new FlyoutModel(session, action => DispatcherQueue.TryEnqueue(() => action()));
+        _model = model;
         _model.Changed += Render;
         Render();
     }
@@ -120,19 +129,7 @@ public sealed partial class FlyoutWindow : Window
             Problem.IsClosable = view.CanDismissProblem;
             Problem.IsOpen = view.Problem is not null;
 
-            Batteries.Visibility = ShowIf(view.Batteries.Count > 0);
-            for (int i = 0; i < _batteries.Length; i++)
-            {
-                _batteries[i].Visibility = ShowIf(i < view.Batteries.Count);
-                if (i < view.Batteries.Count)
-                {
-                    _batteries[i].Show(view.Batteries[i]);
-                }
-            }
-
-            // A single battery belongs in the middle.
-            Grid.SetColumn(Battery0, view.Batteries.Count == 1 ? 1 : 0);
-
+            ShowDevice(view.Device);
             ShowModes(view);
             AdaptiveLevel.Visibility = ShowIf(view.AdaptiveLevel is not null);
             AdaptiveLevel.Value = view.AdaptiveLevel ?? AdaptiveLevel.Value;
@@ -146,34 +143,51 @@ public sealed partial class FlyoutWindow : Window
         }
     }
 
-    private void ShowModes(FlyoutView view)
+    private void ShowDevice(DeviceView? device)
     {
-        ModeSection.Visibility = ShowIf(view.Modes.Count > 0);
-        if (view.Modes.Count == 0)
+        Device.Visibility = ShowIf(device is not null);
+        if (device is null)
         {
             return;
         }
 
-        if (!_modes.SequenceEqual(view.Modes))
+        if (_images != device.Images)
         {
-            _modes = [.. view.Modes];
-            Modes.Items.Clear();
-            foreach (ListeningMode mode in _modes)
-            {
-                Modes.Items.Add(ModeName(mode));
-            }
+            _images = device.Images;
+            BitmapImage pod = Load(_images.Pod);
+            LeftPod.Source = pod;
+            RightPod.Source = pod;
+            CaseArt.Source = Load(_images.Case);
         }
 
-        Modes.SelectedIndex = Array.IndexOf(_modes, view.SelectedMode);
+        LeftPod.Visibility = ShowIf(!device.IsHeadset);
+        CaseArt.Visibility = ShowIf(device.Case is not null);
+        CaseColumn.Width = device.Case is null ? new(0) : new(1, GridUnitType.Star);
+
+        LeftPod.Opacity = device.IsLeftDimmed ? 0.4 : 1;
+        RightPod.Opacity = device.IsRightDimmed ? 0.4 : 1;
+        AutomationProperties.SetName(Pods, device.Placement);
+        ToolTipService.SetToolTip(Pods, device.Placement);
+
+        FirstBattery.Show(device.First);
+        SecondBattery.Show(device.Second);
+        CaseBattery.Show(device.Case);
     }
 
-    private static string ModeName(ListeningMode mode) => mode switch
+    private static BitmapImage Load(string file) => new(new Uri($"ms-appx:///Assets/{file}"));
+
+    private void ShowModes(FlyoutView view)
     {
-        ListeningMode.NoiseCancellation => "Noise cancellation",
-        ListeningMode.Transparency => "Transparency",
-        ListeningMode.Adaptive => "Adaptive",
-        _ => "Off",
-    };
+        ModeSection.Visibility = ShowIf(view.Modes.Count > 0);
+        for (int i = 0; i < _segments.Length; i++)
+        {
+            (RadioButton segment, ListeningMode mode) = _segments[i];
+            bool offered = view.Modes.Contains(mode);
+            segment.Visibility = ShowIf(offered);
+            Modes.ColumnDefinitions[i].Width = offered ? new(1, GridUnitType.Star) : new(0);
+            segment.IsChecked = mode == view.SelectedMode;
+        }
+    }
 
     private static Visibility ShowIf(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
 
@@ -208,11 +222,24 @@ public sealed partial class FlyoutWindow : Window
         _openSettings();
     }
 
-    private async void OnModeChanged(object sender, SelectionChangedEventArgs e)
+    private async void OnModeChecked(object sender, RoutedEventArgs e)
     {
-        if (!_rendering && Modes.SelectedIndex >= 0)
+        if (!_rendering)
         {
-            await _model.SelectModeAsync(_modes[Modes.SelectedIndex]);
+            await _model.SelectModeAsync(_segments.First(s => ReferenceEquals(s.Button, sender)).Mode);
+        }
+    }
+
+    // RadioButton handles the arrow keys itself. Home and End are ported from SegmentedControl.qml:114-119.
+    private void OnModesKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key is VirtualKey.Home or VirtualKey.End)
+        {
+            IEnumerable<RadioButton> offered = _segments.Select(s => s.Button).Where(b => b.Visibility == Visibility.Visible);
+            RadioButton target = e.Key == VirtualKey.Home ? offered.First() : offered.Last();
+            target.Focus(FocusState.Keyboard);
+            target.IsChecked = true;
+            e.Handled = true;
         }
     }
 

@@ -12,6 +12,8 @@ internal sealed class FlyoutModel
     // Ported from Main.qml:186-190: dragging the slider must not send a command per pixel.
     private static readonly TimeSpan LevelDelay = TimeSpan.FromMilliseconds(500);
 
+    private const int MergeWithin = 3;
+
     private readonly IPodSession _session;
     private readonly Pending<ListeningMode> _mode = new();
     private readonly Pending<int> _level = new();
@@ -111,7 +113,7 @@ internal sealed class FlyoutModel
         {
             Title = TrayText.CleanName(state.Name),
             Status = Status(state) + (remembered ? $" · Battery seen {Age(DateTimeOffset.UtcNow - _lastBatteryAt)}" : ""),
-            Batteries = live ? Batteries(state) : remembered ? Batteries(WithoutLiveDetails(_lastBattery!)) : [],
+            Device = live ? Device(state) : remembered ? Device(WithoutLiveDetails(_lastBattery!)) : null,
             Modes = connected ? PodFeatures.Modes(state) : [],
             SelectedMode = mode,
             AdaptiveLevel = connected && mode == ListeningMode.Adaptive ? _level.Value ?? state.AdaptiveLevel ?? 50 : null,
@@ -134,14 +136,47 @@ internal sealed class FlyoutModel
         _ => "Not connected",
     };
 
-    private static BatteryItem[] Batteries(PodState state) => PodFeatures.IsHeadset(state.Model)
-        ? [new("Headphones", state.Headset, PodPlacement.Unknown)]
-        :
-        [
-            new("Left", state.Left, state.LeftPlacement),
-            new("Right", state.Right, state.RightPlacement),
-            new("Case", state.Case, PodPlacement.Unknown),
-        ];
+    private static DeviceView Device(PodState state)
+    {
+        if (PodFeatures.IsHeadset(state.Model))
+        {
+            return new()
+            {
+                Images = PodImages.For(state.Model),
+                IsHeadset = true,
+                First = new("Headphones", null, state.Headset),
+                Placement = "Headphones",
+            };
+        }
+
+        // One ring, showing the lower level, unless the pods differ enough to matter.
+        bool together = state.Left.Charging == state.Right.Charging
+            && (state.Left.Percent, state.Right.Percent) switch
+            {
+                ({ } left, { } right) => Math.Abs(left - right) <= MergeWithin,
+                (null, null) => true,
+                _ => false,
+            };
+        BatteryLevel lower = state.Left.Percent <= state.Right.Percent ? state.Left : state.Right;
+        return new()
+        {
+            Images = PodImages.For(state.Model),
+            First = together ? new("Both AirPods", null, lower) : new("Left", "L", state.Left),
+            Second = together ? null : new("Right", "R", state.Right),
+            Case = new("Case", null, state.Case),
+            IsLeftDimmed = state.LeftPlacement is PodPlacement.OutOfEar or PodPlacement.InCase,
+            IsRightDimmed = state.RightPlacement is PodPlacement.OutOfEar or PodPlacement.InCase,
+            Placement = $"Left {Where(state.LeftPlacement)}, right {Where(state.RightPlacement)}",
+        };
+    }
+
+    private static string Where(PodPlacement placement) => placement switch
+    {
+        PodPlacement.InEar => "in ear",
+        PodPlacement.OutOfEar => "out of ear",
+        PodPlacement.InCase => "in case",
+        _ => "position unknown",
+    };
 
     // An old level is still useful; old charging and in-ear states would be misleading.
     private static PodState WithoutLiveDetails(PodState state) => state with

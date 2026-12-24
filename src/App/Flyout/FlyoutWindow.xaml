@@ -8,6 +8,9 @@
     <DesktopAcrylicBackdrop />
   </Window.SystemBackdrop>
   <ScrollViewer x:Name="Root" KeyboardAcceleratorPlacementMode="Hidden">
+    <ScrollViewer.Resources>
+      <ResourceDictionary Source="ms-appx:///Flyout/ModeSegment.xaml" />
+    </ScrollViewer.Resources>
     <ScrollViewer.KeyboardAccelerators>
       <KeyboardAccelerator Key="Escape" Invoked="OnEscape" />
     </ScrollViewer.KeyboardAccelerators>
@@ -30,24 +33,103 @@
 
         <InfoBar x:Name="Problem" CloseButtonClick="OnProblemClosed" Severity="Warning" />
 
-        <Grid x:Name="Batteries">
+        <!-- Pictures with a ring under each: pods on the left, case on the right. -->
+        <Grid x:Name="Device" RowSpacing="10">
           <Grid.ColumnDefinitions>
             <ColumnDefinition />
-            <ColumnDefinition />
-            <ColumnDefinition />
+            <ColumnDefinition x:Name="CaseColumn" />
           </Grid.ColumnDefinitions>
-          <local:BatteryView x:Name="Battery0" />
-          <local:BatteryView x:Name="Battery1" Grid.Column="1" />
-          <local:BatteryView x:Name="Battery2" Grid.Column="2" />
+          <Grid.RowDefinitions>
+            <RowDefinition Height="88" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+          <StackPanel
+              x:Name="Pods"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              Orientation="Horizontal"
+              Spacing="8">
+            <!-- The pictures show one pod with its tip to the right, so the left one is mirrored. -->
+            <Image x:Name="LeftPod" Height="72" RenderTransformOrigin="0.5,0.5">
+              <Image.RenderTransform>
+                <ScaleTransform ScaleX="-1" />
+              </Image.RenderTransform>
+            </Image>
+            <Image x:Name="RightPod" Height="72" />
+          </StackPanel>
+          <Image x:Name="CaseArt" Grid.Column="1" Height="84" HorizontalAlignment="Center" />
+          <StackPanel Grid.Row="1" HorizontalAlignment="Center" Orientation="Horizontal" Spacing="20">
+            <local:BatteryView x:Name="FirstBattery" />
+            <local:BatteryView x:Name="SecondBattery" />
+          </StackPanel>
+          <local:BatteryView x:Name="CaseBattery" Grid.Row="1" Grid.Column="1" />
         </Grid>
 
         <StackPanel x:Name="ModeSection" Spacing="8">
-          <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="Listening mode" />
-          <RadioButtons
-              x:Name="Modes"
-              AutomationProperties.Name="Listening mode"
-              MaxColumns="2"
-              SelectionChanged="OnModeChanged" />
+          <TextBlock
+              AutomationProperties.HeadingLevel="Level2"
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+              Style="{ThemeResource BodyStrongTextBlockStyle}"
+              Text="Listening Mode" />
+          <Grid x:Name="Modes" AutomationProperties.Name="Listening Mode" KeyDown="OnModesKeyDown">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition />
+              <ColumnDefinition />
+              <ColumnDefinition />
+              <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <Border
+                Grid.ColumnSpan="4"
+                Height="52"
+                VerticalAlignment="Top"
+                Background="{ThemeResource ControlAltFillColorTertiaryBrush}"
+                BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="{ThemeResource OverlayCornerRadius}" />
+            <RadioButton
+                x:Name="ModeOff"
+                Grid.Column="0"
+                AutomationProperties.Name="Off"
+                Checked="OnModeChecked"
+                GroupName="ListeningMode"
+                Style="{StaticResource ModeSegmentStyle}"
+                Tag="Off">
+              <Grid>
+                <PathIcon Width="24" Height="24" Data="F1 M0,0 h0.01 v0.01 h-0.01 Z M23.99,23.99 h0.01 v0.01 h-0.01 Z M6.485,14.13 A7.2,7.2 0 1 1 17.515,14.13 L16.443,13.229 A5.8,5.8 0 1 0 7.557,13.229 Z" Opacity="0.45" />
+                <PathIcon Width="24" Height="24" Data="F1 M0,0 h0.01 v0.01 h-0.01 Z M23.99,23.99 h0.01 v0.01 h-0.01 Z M12,6 a3.5,3.5 0 1 1 0,7 a3.5,3.5 0 1 1 0,-7 Z M5,21 c0,-3.7 3,-6 7,-6 s7,2.3 7,6 c0,0.6 -0.4,1 -1,1 h-12 c-0.6,0 -1,-0.4 -1,-1 Z" />
+              </Grid>
+            </RadioButton>
+            <RadioButton
+                x:Name="ModeTransparency"
+                Grid.Column="1"
+                AutomationProperties.Name="Transparency"
+                Checked="OnModeChecked"
+                GroupName="ListeningMode"
+                Style="{StaticResource ModeSegmentStyle}"
+                Tag="Transparency">
+              <PathIcon Width="24" Height="24" Data="F1 M0,0 h0.01 v0.01 h-0.01 Z M23.99,23.99 h0.01 v0.01 h-0.01 Z M12,6 a3.5,3.5 0 1 1 0,7 a3.5,3.5 0 1 1 0,-7 Z M5,21 c0,-3.7 3,-6 7,-6 s7,2.3 7,6 c0,0.6 -0.4,1 -1,1 h-12 c-0.6,0 -1,-0.4 -1,-1 Z M6.51,12.49 a0.85,0.85 0 1 1 0,1.7 a0.85,0.85 0 1 1 0,-1.7 Z M5.40,9.81 a0.85,0.85 0 1 1 0,1.7 a0.85,0.85 0 1 1 0,-1.7 Z M5.53,6.92 a0.85,0.85 0 1 1 0,1.7 a0.85,0.85 0 1 1 0,-1.7 Z M6.87,4.34 a0.85,0.85 0 1 1 0,1.7 a0.85,0.85 0 1 1 0,-1.7 Z M9.17,2.58 a0.85,0.85 0 1 1 0,1.7 a0.85,0.85 0 1 1 0,-1.7 Z M12.00,1.95 a0.85,0.85 0 1 1 0,1.7 a0.85,0.85 0 1 1 0,-1.7 Z M14.83,2.58 a0.85,0.85 0 1 1 0,1.7 a0.85,0.85 0 1 1 0,-1.7 Z M17.13,4.34 a0.85,0.85 0 1 1 0,1.7 a0.85,0.85 0 1 1 0,-1.7 Z M18.47,6.92 a0.85,0.85 0 1 1 0,1.7 a0.85,0.85 0 1 1 0,-1.7 Z M18.60,9.81 a0.85,0.85 0 1 1 0,1.7 a0.85,0.85 0 1 1 0,-1.7 Z M17.49,12.49 a0.85,0.85 0 1 1 0,1.7 a0.85,0.85 0 1 1 0,-1.7 Z" />
+            </RadioButton>
+            <RadioButton
+                x:Name="ModeAdaptive"
+                Grid.Column="2"
+                AutomationProperties.Name="Adaptive"
+                Checked="OnModeChecked"
+                GroupName="ListeningMode"
+                Style="{StaticResource ModeSegmentStyle}"
+                Tag="Adaptive">
+              <PathIcon Width="24" Height="24" Data="F1 M0,0 h0.01 v0.01 h-0.01 Z M23.99,23.99 h0.01 v0.01 h-0.01 Z M12,6 a3.5,3.5 0 1 1 0,7 a3.5,3.5 0 1 1 0,-7 Z M5,21 c0,-3.7 3,-6 7,-6 s7,2.3 7,6 c0,0.6 -0.4,1 -1,1 h-12 c-0.6,0 -1,-0.4 -1,-1 Z M19,2.5 Q19.5,6 23,6.5 Q19.5,7 19,10.5 Q18.5,7 15,6.5 Q18.5,6 19,2.5 Z M14.5,0.4 Q14.8,2.1 16.5,2.4 Q14.8,2.7 14.5,4.4 Q14.2,2.7 12.5,2.4 Q14.2,2.1 14.5,0.4 Z" />
+            </RadioButton>
+            <RadioButton
+                x:Name="ModeNoiseCancellation"
+                Grid.Column="3"
+                AutomationProperties.Name="Noise Cancellation"
+                Checked="OnModeChecked"
+                GroupName="ListeningMode"
+                Style="{StaticResource ModeSegmentStyle}"
+                Tag="Noise Cancellation">
+              <PathIcon Width="24" Height="24" Data="F1 M0,0 h0.01 v0.01 h-0.01 Z M23.99,23.99 h0.01 v0.01 h-0.01 Z M12,6 a3.5,3.5 0 1 1 0,7 a3.5,3.5 0 1 1 0,-7 Z M5,21 c0,-3.7 3,-6 7,-6 s7,2.3 7,6 c0,0.6 -0.4,1 -1,1 h-12 c-0.6,0 -1,-0.4 -1,-1 Z M6.485,14.13 A7.2,7.2 0 1 1 17.515,14.13 L16.443,13.229 A5.8,5.8 0 1 0 7.557,13.229 Z" />
+            </RadioButton>
+          </Grid>
         </StackPanel>
 
         <Slider

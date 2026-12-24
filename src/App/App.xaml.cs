@@ -3,6 +3,7 @@ using AirpodController.App.Settings;
 using AirpodController.App.Tray;
 using AirpodController.Contracts;
 using AirpodController.Platform.Interop;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 
 namespace AirpodController.App;
@@ -13,6 +14,7 @@ public sealed partial class App : Application
     private readonly IPodSession _session;
     private readonly bool _startHidden;
     private FlyoutWindow? _flyout;
+    private FlyoutModel? _model;
     private SettingsWindow? _settings;
     private TrayMenu? _menu;
 
@@ -32,22 +34,29 @@ public sealed partial class App : Application
 #endif
     }
 
+    /// <summary>Created on first use, because the window costs memory that a tray-only session never needs.</summary>
+    private FlyoutWindow Flyout => _flyout ??= new FlyoutWindow(_model!, _tray, OpenSettings);
+
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        _flyout = new FlyoutWindow(_session, _tray, OpenSettings);
-        _menu = new TrayMenu(_session, new(_flyout.Open, OpenSettings, Quit));
-        _tray.Selected += _flyout.Toggle;
-        _tray.OpenRequested += _flyout.Open;
+        DispatcherQueue ui = DispatcherQueue.GetForCurrentThread();
+        void Post(Action action) => ui.TryEnqueue(() => action());
+
+        // The model starts now so it can remember the last battery. Its window waits for the first click.
+        _model = new FlyoutModel(_session, Post);
+        _menu = new TrayMenu(_session, new(() => Flyout.Open(), OpenSettings, Quit));
+        _tray.Selected += () => Flyout.Toggle();
+        _tray.OpenRequested += () => Flyout.Open();
         _tray.MenuRequested += _menu.Show;
 
-        _session.StateChanged += state => _flyout.DispatcherQueue.TryEnqueue(() => UpdateTooltip(state));
+        _session.StateChanged += state => Post(() => UpdateTooltip(state));
         UpdateTooltip(_session.Current);
 #if MEASURE
-        Measure.Run(_flyout, Quit);
+        Measure.Run(() => Flyout, Quit);
 #else
         if (!_startHidden)
         {
-            _flyout.Open();
+            Flyout.Open();
         }
 #endif
     }

@@ -18,8 +18,8 @@ internal static class PodFeatures
         return (any, adaptive) switch
         {
             (false, _) => [],
-            (_, false) => [ListeningMode.Off, ListeningMode.NoiseCancellation, ListeningMode.Transparency],
-            _ => [ListeningMode.Off, ListeningMode.NoiseCancellation, ListeningMode.Transparency, ListeningMode.Adaptive],
+            (_, false) => [ListeningMode.Off, ListeningMode.Transparency, ListeningMode.NoiseCancellation],
+            _ => [ListeningMode.Off, ListeningMode.Transparency, ListeningMode.Adaptive, ListeningMode.NoiseCancellation],
         };
     }
 }
