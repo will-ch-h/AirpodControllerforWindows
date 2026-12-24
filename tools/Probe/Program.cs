@@ -1,3 +1,16 @@
-// Placeholder so the solution is complete. Task A3 writes the real tool.
-Console.Error.WriteLine("Probe is not implemented yet.");
+using AirpodController.Probe;
+
+if (args is [] or ["--help" or "-h" or "/?"])
+{
+    Console.WriteLine(Options.Help);
+    return 0;
+}
+
+if (Options.Parse(args) is null)
+{
+    Console.Error.WriteLine("Not understood. Run with --help to see the actions.");
+    return 2;
+}
+
+Console.Error.WriteLine("Connecting is not implemented yet.");
 return 1;
