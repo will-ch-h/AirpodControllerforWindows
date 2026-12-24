@@ -1,5 +1,9 @@
 using AirpodController.Contracts;
+#if MEASURE
 using AirpodController.Contracts.Testing;
+#else
+using AirpodController.Engine.Session;
+#endif
 using AirpodController.Platform.Audio;
 using AirpodController.Platform.Interop;
 using AirpodController.Platform.Media;
@@ -41,14 +45,13 @@ internal static class Program
         Measure.TrayShown(tray.IsVisible);
 #endif
 
-        // Phase 2 replaces the simulator with the real session.
 #if MEASURE
         // Lets a developer look at one simulated state.
         FakePodSession session = new(
             Enum.TryParse(Environment.GetEnvironmentVariable("AIRPOD_SCENARIO"), out FakeScenario scenario)
                 ? scenario : FakeScenario.Connect);
 #else
-        FakePodSession session = new();
+        PodSession session = new(TimeProvider.System, Log.None);
 #endif
         SettingsStore settings = new(Log.None);
         PodAudio audio = new(session, settings, TimeProvider.System, Log.None);

@@ -12,7 +12,8 @@ internal static class PodFeatures
     public static ListeningMode[] Modes(PodState state)
     {
         bool adaptive = state.Mode == ListeningMode.Adaptive || state.Model is PodModel.Unknown
-            or PodModel.AirPodsPro2Lightning or PodModel.AirPodsPro2UsbC or PodModel.AirPods4Anc;
+            or PodModel.AirPodsPro2Lightning or PodModel.AirPodsPro2UsbC or PodModel.AirPodsPro3
+            or PodModel.AirPods4Anc;
         bool any = adaptive || state.Mode != ListeningMode.Unknown || IsHeadset(state.Model)
             || state.Model == PodModel.AirPodsPro;
         return (any, adaptive) switch
