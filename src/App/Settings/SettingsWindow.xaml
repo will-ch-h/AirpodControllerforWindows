@@ -103,7 +103,7 @@
         <local:SettingCard Description="Makes them the output device when they connect" Glyph="&#xE7F5;" Header="Switch sound to AirPods">
           <ToggleSwitch x:Name="SwitchOutput" AutomationProperties.Name="Switch sound to AirPods" Style="{StaticResource CardToggle}" Toggled="OnSettingChanged" />
         </local:SettingCard>
-        <local:SettingCard Description="Shows the battery briefly above the taskbar" Glyph="&#xE8BD;" Header="Show a message when AirPods connect">
+        <local:SettingCard Description="Shows the battery briefly in the middle of the screen" Glyph="&#xE8BD;" Header="Show a message when AirPods connect">
           <ToggleSwitch x:Name="Popup" AutomationProperties.Name="Show a message when AirPods connect" Style="{StaticResource CardToggle}" Toggled="OnSettingChanged" />
         </local:SettingCard>
 
