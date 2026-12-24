@@ -16,6 +16,7 @@ public static class PodModels
         "A2083" or "A2084" => PodModel.AirPodsPro,
         "A2698" or "A2699" or "A2931" => PodModel.AirPodsPro2Lightning,
         "A3047" or "A3048" or "A3049" => PodModel.AirPodsPro2UsbC,
+        "A3063" or "A3064" or "A3065" => PodModel.AirPodsPro3,
         "A2096" => PodModel.AirPodsMaxLightning,
         "A3184" => PodModel.AirPodsMaxUsbC,
         _ => PodModel.Unknown,
