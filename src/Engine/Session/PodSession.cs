@@ -11,6 +11,7 @@ namespace AirpodController.Engine.Session;
 /// Ported from main.cpp:206-328, 486-541 and 595-783. One loop owns all state: device changes, messages, timers and
 /// commands are queued to it, so nothing here needs a lock and events are raised in order. Work that waits runs
 /// outside the loop and queues its result; anything from a connection that has since ended is ignored.
+/// After a failure or a drop it tries again only while Windows lists the device; otherwise it waits for an arrival.
 /// </remarks>
 public sealed class PodSession : IPodSession
 {
@@ -26,6 +27,9 @@ public sealed class PodSession : IPodSession
 
     /// <summary>A real echo was measured at 0.9 seconds.</summary>
     private static readonly TimeSpan EchoTimeout = TimeSpan.FromSeconds(3);
+
+    /// <summary>A connection that lasted this long counts as a success, so a flapping one keeps backing off.</summary>
+    private static readonly TimeSpan StableTime = TimeSpan.FromSeconds(10);
 
     private readonly IDeviceWatcher _watcher;
     private readonly IChannelOpener _opener;
@@ -44,6 +48,9 @@ public sealed class PodSession : IPodSession
 
     // Below here: used only by the loop.
     private readonly List<PodDevice> _devices = [];
+    private readonly RetryDelay _retryDelay = new();
+    private CancellationTokenSource? _retry;
+    private bool _suspended;
     private PodDevice? _lastDevice;
     private Link? _link;
     private Task _lastLinkWork = Task.CompletedTask;
@@ -111,15 +118,36 @@ public sealed class PodSession : IPodSession
     public Task<CommandResult> RenameAsync(string name, CancellationToken ct) =>
         SendAsync(Commands.TryRename(name, out byte[]? packet) ? packet : null, hasEcho: false, ct);
 
-    /// <summary>Does nothing yet: reacting to sleep belongs to reconnecting, task A5.</summary>
-    public void NotifySuspending()
+    /// <summary>Lets go of the channel and stays disconnected until <see cref="NotifyResumed"/>. Does not wait.</summary>
+    public void NotifySuspending() => Post(() =>
     {
-    }
+        _suspended = true;
+        CancelRetry();
+        Drop(LinkState.Disconnected);
+    });
 
-    /// <inheritdoc cref="NotifySuspending"/>
-    public void NotifyResumed()
+    /// <summary>Checks what is present now and connects to it. Harmless to call more than once.</summary>
+    public void NotifyResumed() => Post(() =>
     {
-    }
+        _suspended = false;
+        _retryDelay.Reset();
+        _ = ReconnectAsync();
+
+        async Task ReconnectAsync()
+        {
+            // Changes during sleep can be missed, so the old list is not trusted.
+            await _watcher.RefreshAsync().ConfigureAwait(false);
+            Post(() =>
+            {
+                if (_link is null && _devices.Count == 0)
+                {
+                    PublishIdle();
+                }
+
+                ConnectNext();
+            });
+        }
+    });
 
     /// <summary>
     /// Disconnects, raises the last events, and waits for the channel to close, for about 2 seconds at most. Do not
@@ -135,7 +163,11 @@ public sealed class PodSession : IPodSession
                 _stopped.TrySetResult();
             }
 
-            Post(() => Drop(LinkState.Disconnected));
+            Post(() =>
+            {
+                CancelRetry();
+                Drop(LinkState.Disconnected);
+            });
             _queue.Writer.TryComplete();
         }
 
@@ -238,27 +270,72 @@ public sealed class PodSession : IPodSession
 
         if (change.Present)
         {
-            _devices.Add(change.Device);
-        }
-        else
-        {
+            // Something new is worth trying at once, ahead of any device that has been failing.
             _devices.Remove(change.Device);
-            if (_link is { } link && link.Device.Equals(change.Device))
-            {
-                Drop(IdleState());
-            }
-            else if (_link is null)
-            {
-                // The channel usually ends before Windows reports the removal.
-                PublishIdle();
-            }
+            _devices.Insert(0, change.Device);
+            _retryDelay.Reset();
+            ConnectNext();
+            return;
         }
 
-        // The first set wins, as in the old app. Trying the same one again after a failure is task A5.
-        if (_link is null && _devices.Count > 0)
+        _devices.Remove(change.Device);
+        if (_devices.Count == 0)
         {
-            Connect(change.Present ? change.Device : _devices[0]);
+            CancelRetry();
         }
+
+        if (_link is { } link && link.Device.Equals(change.Device))
+        {
+            Drop(IdleState());
+            ConnectNext();
+        }
+        else if (_link is null)
+        {
+            // The channel usually ends before Windows reports the removal.
+            PublishIdle();
+        }
+    }
+
+    /// <summary>Connects to the first device, unless there is a connection, none is present, or the PC sleeps.</summary>
+    private void ConnectNext()
+    {
+        if (_link is null && _devices.Count > 0 && !_suspended && _disposed == 0)
+        {
+            CancelRetry();
+            Connect(_devices[0]);
+        }
+    }
+
+    private void ScheduleRetry(bool stuck)
+    {
+        CancelRetry();
+        if (_devices.Count == 0 || _suspended || _disposed != 0)
+        {
+            return;
+        }
+
+        TimeSpan delay = _retryDelay.Next(stuck);
+        CancellationTokenSource retry = new();
+        _retry = retry;
+        _ = WaitAsync();
+
+        async Task WaitAsync()
+        {
+            await Task.Delay(delay, _clock, retry.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            Post(() =>
+            {
+                if (_retry == retry)
+                {
+                    ConnectNext();
+                }
+            });
+        }
+    }
+
+    private void CancelRetry()
+    {
+        _retry?.Cancel();
+        _retry = null;
     }
 
     private void Connect(PodDevice device)
@@ -282,7 +359,7 @@ public sealed class PodSession : IPodSession
             OpenResult open = await _opener.OpenAsync(link.Device, link.Stopped).ConfigureAwait(false);
             if (open.Channel is not { } channel)
             {
-                End(link, $"could not open, {open.Status}");
+                End(link, $"could not open, {open.Status}", open.Status == OpenStatus.Stuck);
                 return;
             }
 
@@ -305,13 +382,25 @@ public sealed class PodSession : IPodSession
         }
     }
 
-    private void End(Link link, string reason) => Post(() =>
+    /// <summary>Ends a connection that failed or dropped by itself, and tries again later.</summary>
+    private void End(Link link, string reason, bool stuck = false) => Post(() =>
     {
-        if (link == _link)
+        if (link != _link)
         {
-            _log.Write(LogLevel.Info, Area, $"Disconnected: {reason}");
-            Drop(LinkState.Disconnected);
+            return;
         }
+
+        // If another set is present too, one that never worked must not keep it waiting.
+        if (link.Stage != LinkStage.Live && _devices.Remove(link.Device))
+        {
+            _devices.Add(link.Device);
+        }
+
+        Drop(LinkState.Disconnected);
+        ScheduleRetry(stuck);
+
+        // Last, so that a failing log cannot keep a dead connection.
+        _log.Write(LogLevel.Info, Area, $"Disconnected: {reason}");
     });
 
     /// <summary>Runs on the channel's thread. The bytes are erased when it returns.</summary>
@@ -397,6 +486,7 @@ public sealed class PodSession : IPodSession
         link.Stage = LinkStage.Live;
         Publish(_current with { Link = LinkState.Connected, Source = StateSource.ControlChannel });
         Write(link, Commands.Subscribe.ToArray());
+        After(StableTime, link, _retryDelay.Reset);
         After(BatteryTimeout, link, () =>
         {
             if (!link.HasBattery)
