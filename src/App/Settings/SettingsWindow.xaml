@@ -92,7 +92,7 @@
             <x:String>Never</x:String>
           </ComboBox>
         </local:SettingCard>
-        <local:SettingCard Description="Continues when you put the AirPods back in, if this app paused it" Glyph="&#xE768;" Header="Resume media">
+        <local:SettingCard x:Name="ResumeCard" Description="Continues when you put the AirPods back in, if this app paused it" Glyph="&#xE768;" Header="Resume media">
           <ToggleSwitch x:Name="Resume" AutomationProperties.Name="Resume media" Style="{StaticResource CardToggle}" Toggled="OnSettingChanged" />
         </local:SettingCard>
         <local:SettingCard Description="Needs Conversation Awareness to be on" Glyph="&#xE767;" Header="Lower the volume while I speak">

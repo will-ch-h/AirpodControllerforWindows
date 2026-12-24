@@ -120,7 +120,9 @@ public sealed partial class SettingsWindow : Window
         _rendering = true;
         Pause.SelectedIndex = (int)settings.Pause;
         Resume.IsOn = settings.ResumeOnInsert;
-        Resume.IsEnabled = settings.Pause != PauseBehavior.Never;
+
+        // Nothing to resume. The choice itself is kept for when pausing is turned on again.
+        ResumeCard.Visibility = settings.Pause == PauseBehavior.Never ? Visibility.Collapsed : Visibility.Visible;
         Duck.IsOn = settings.DuckOnSpeech;
         SwitchOutput.IsOn = settings.SwitchOutputOnConnect;
         Popup.IsOn = settings.ShowConnectPopup;
