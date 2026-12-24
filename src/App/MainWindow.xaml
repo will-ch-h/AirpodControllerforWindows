@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phase 0 test window: proves Acrylic, stock controls and hide/show under Native AOT. B2 replaces it. -->
+<Window
+    x:Class="AirpodController.App.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Window.SystemBackdrop>
+    <DesktopAcrylicBackdrop />
+  </Window.SystemBackdrop>
+  <Grid Padding="16" RowSpacing="12">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <TextBlock x:Name="DeviceName" Style="{ThemeResource SubtitleTextBlockStyle}" />
+    <TextBlock
+        x:Name="Status"
+        Grid.Row="1"
+        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+        Style="{ThemeResource BodyTextBlockStyle}" />
+  </Grid>
+</Window>
