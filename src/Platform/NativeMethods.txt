@@ -38,3 +38,5 @@ SendMessage
 SetLayeredWindowAttributes
 SetWindowLongPtr
 GetWindowLongPtr
+GetDpiForMonitor
+MonitorFromPoint

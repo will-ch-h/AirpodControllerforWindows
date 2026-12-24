@@ -98,6 +98,16 @@ public sealed unsafe class TrayIcon : IDisposable
         }
     }
 
+    /// <summary>Where the icon is on screen, in pixels. Null if the shell will not say.</summary>
+    public (int X, int Y, int Width, int Height)? GetBounds()
+    {
+        NOTIFYICONIDENTIFIER id = new() { cbSize = (uint)sizeof(NOTIFYICONIDENTIFIER), hWnd = _window, uID = IconId };
+        RECT area;
+        return PInvoke.Shell_NotifyIconGetRect(&id, &area).Succeeded
+            ? (area.left, area.top, area.right - area.left, area.bottom - area.top)
+            : null;
+    }
+
     public void Dispose()
     {
         if (_window.IsNull)
