@@ -30,9 +30,10 @@ public sealed partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         _flyout = new MainWindow(_session);
+        _menu = new TrayMenu(_session, new(_flyout.Open, OpenSettings, Quit));
         _tray.Selected += _flyout.Toggle;
         _tray.OpenRequested += _flyout.Open;
-        _tray.MenuRequested += ShowMenu;
+        _tray.MenuRequested += _menu.Show;
 
         _session.StateChanged += state => _flyout.DispatcherQueue.TryEnqueue(() => UpdateTooltip(state));
         UpdateTooltip(_session.Current);
@@ -47,13 +48,6 @@ public sealed partial class App : Application
     }
 
     private void UpdateTooltip(PodState state) => _tray.SetTooltip(TrayText.Tooltip(state));
-
-    // Created on first use: its window costs memory that many sessions never need.
-    private void ShowMenu(int x, int y)
-    {
-        _menu ??= new TrayMenu(_session, new(_flyout!.Open, OpenSettings, Quit));
-        _menu.Show(x, y);
-    }
 
     private void OpenSettings()
     {

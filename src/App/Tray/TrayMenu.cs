@@ -64,7 +64,28 @@ internal sealed class TrayMenu
 
         // Without focus the menu would not close when the user clicks elsewhere.
         WindowHelper.BringToFront(WinRT.Interop.WindowNative.GetWindowHandle(_host));
-        menu.ShowAt(_root, new FlyoutShowOptions { Placement = FlyoutPlacementMode.TopEdgeAlignedLeft });
+
+        // On the first use the window has not loaded yet, and a menu shown before that never appears.
+        if (_root.IsLoaded)
+        {
+            ShowMenu();
+        }
+        else
+        {
+            _root.Loaded += OnLoaded;
+        }
+
+        void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            _root.Loaded -= OnLoaded;
+            if (_open == menu)
+            {
+                ShowMenu();
+            }
+        }
+
+        void ShowMenu() =>
+            menu.ShowAt(_root, new FlyoutShowOptions { Placement = FlyoutPlacementMode.TopEdgeAlignedLeft });
     }
 
     private static MenuFlyoutItem Create(TrayMenuItem item)
