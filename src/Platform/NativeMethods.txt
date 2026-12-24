@@ -1,0 +1,15 @@
+Shell_NotifyIcon
+RegisterWindowMessage
+RegisterClassEx
+CreateWindowEx
+DestroyWindow
+DefWindowProc
+GetModuleHandle
+LoadIcon
+SetForegroundWindow
+WM_CONTEXTMENU
+WM_APP
+NIN_SELECT
+NOTIFYICON_VERSION_4
+IDI_APPLICATION
+GetDpiForWindow
