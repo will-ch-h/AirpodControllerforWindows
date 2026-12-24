@@ -58,7 +58,7 @@ public static class TrayText
             or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator);
 
     private static string Battery(PodState state) =>
-        state.Model is PodModel.AirPodsMaxLightning or PodModel.AirPodsMaxUsbC
+        PodFeatures.IsHeadset(state.Model)
             ? $"Battery {Percent(state.Headset)}"
             : $"Left {Percent(state.Left)}, right {Percent(state.Right)}, case {Percent(state.Case)}";
 
