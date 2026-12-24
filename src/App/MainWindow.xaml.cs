@@ -44,11 +44,17 @@ public sealed partial class MainWindow : Window
         }
         else
         {
-            Activate();
+            Open();
         }
     }
 
-    private uint GetDpi() => Platform.Interop.WindowDpi.Get(WinRT.Interop.WindowNative.GetWindowHandle(this));
+    public void Open()
+    {
+        Activate();
+        Platform.Interop.WindowHelper.BringToFront(WinRT.Interop.WindowNative.GetWindowHandle(this));
+    }
+
+    private uint GetDpi() => Platform.Interop.WindowHelper.GetDpi(WinRT.Interop.WindowNative.GetWindowHandle(this));
 
     private void Render(PodState state)
     {

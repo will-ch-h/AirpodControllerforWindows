@@ -21,14 +21,17 @@ public sealed unsafe class TrayIcon : IDisposable
     private const uint IconId = 1;
     private const uint CallbackMessage = PInvoke.WM_APP + 1;
 
+    private const uint OpenMessage = PInvoke.WM_APP + 2;
+
     // NIN_KEYSELECT, a macro that the Windows metadata leaves out.
     private const uint KeySelect = PInvoke.NIN_SELECT | 1;
 
     private static TrayIcon? s_instance;
 
     private readonly uint _taskbarCreated;
-    private readonly string _tooltip;
+    private string _tooltip;
     private HWND _window;
+    private HICON _icon;
 
     public TrayIcon(string tooltip)
     {
@@ -64,17 +67,36 @@ public sealed unsafe class TrayIcon : IDisposable
             Marshal.ThrowExceptionForHR(Marshal.GetHRForLastWin32Error());
         }
 
-        IsVisible = Add();
+        _icon = TrayGlyph.Create();
+        IsVisible = Show();
     }
 
     /// <summary>Left click, or Enter or Space with the icon focused.</summary>
     public event Action? Selected;
 
-    /// <summary>Right click, or the context-menu key.</summary>
-    public event Action? MenuRequested;
+    /// <summary>Right click, or the context-menu key. Carries the screen position in pixels.</summary>
+    public event Action<int, int>? MenuRequested;
+
+    /// <summary>Raised on the tray's thread after <see cref="RequestOpen"/>.</summary>
+    public event Action? OpenRequested;
 
     /// <summary>False until Explorer accepts the icon, for example early in sign-in.</summary>
     public bool IsVisible { get; private set; }
+
+    /// <summary>For tests, which stand in for Explorer.</summary>
+    internal HWND Window => _window;
+
+    /// <summary>Raises <see cref="OpenRequested"/> on the tray's thread. Safe to call from any thread.</summary>
+    public void RequestOpen() => PInvoke.PostMessage(_window, OpenMessage, default, default);
+
+    public void SetTooltip(string tooltip)
+    {
+        if (tooltip != _tooltip)
+        {
+            _tooltip = tooltip;
+            IsVisible = Show();
+        }
+    }
 
     public void Dispose()
     {
@@ -86,23 +108,28 @@ public sealed unsafe class TrayIcon : IDisposable
         NOTIFYICONDATAW data = NewData();
         PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_DELETE, &data);
         PInvoke.DestroyWindow(_window);
+        PInvoke.DestroyIcon(_icon);
         _window = HWND.Null;
         s_instance = null;
     }
 
-    private bool Add()
+    private bool Show()
     {
         NOTIFYICONDATAW data = NewData();
         data.uFlags = NOTIFY_ICON_DATA_FLAGS.NIF_MESSAGE | NOTIFY_ICON_DATA_FLAGS.NIF_ICON
             | NOTIFY_ICON_DATA_FLAGS.NIF_TIP | NOTIFY_ICON_DATA_FLAGS.NIF_SHOWTIP;
         data.uCallbackMessage = CallbackMessage;
-
-        // Placeholder. Task B1 draws the real icon.
-        data.hIcon = PInvoke.LoadIcon(HINSTANCE.Null, PInvoke.IDI_APPLICATION);
+        data.hIcon = _icon;
 
         // The last element stays zero as the terminator.
         Span<char> tip = data.szTip.AsSpan();
         _tooltip.AsSpan(0, Math.Min(_tooltip.Length, tip.Length - 1)).CopyTo(tip);
+
+        // Modify first: Windows also sends TaskbarCreated on a DPI change, when the icon still exists.
+        if (PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_MODIFY, &data))
+        {
+            return true;
+        }
 
         if (!PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_ADD, &data))
         {
@@ -114,6 +141,14 @@ public sealed unsafe class TrayIcon : IDisposable
         return true;
     }
 
+    private void Redraw()
+    {
+        HICON old = _icon;
+        _icon = TrayGlyph.Create();
+        IsVisible = Show();
+        PInvoke.DestroyIcon(old);
+    }
+
     private NOTIFYICONDATAW NewData() => new()
     {
         cbSize = (uint)sizeof(NOTIFYICONDATAW),
@@ -121,17 +156,34 @@ public sealed unsafe class TrayIcon : IDisposable
         uID = IconId,
     };
 
-    private bool Handle(uint message, LPARAM lParam)
+    private bool Handle(uint message, WPARAM wParam, LPARAM lParam)
     {
         if (message == _taskbarCreated)
         {
-            IsVisible = Add();
+            Redraw();
             return true;
         }
 
-        if (message != CallbackMessage)
+        switch (message)
         {
-            return false;
+            case OpenMessage:
+                OpenRequested?.Invoke();
+                return true;
+            case PInvoke.WM_DPICHANGED:
+                Redraw();
+                return true;
+            case PInvoke.WM_SETTINGCHANGE:
+                // Only theme and contrast changes matter; many unrelated settings also send this message.
+                if (IsAppearanceChange(wParam, lParam))
+                {
+                    Redraw();
+                }
+
+                return false;
+            case CallbackMessage:
+                break;
+            default:
+                return false;
         }
 
         switch ((uint)(lParam.Value & 0xFFFF))
@@ -141,16 +193,22 @@ public sealed unsafe class TrayIcon : IDisposable
                 Selected?.Invoke();
                 break;
             case PInvoke.WM_CONTEXTMENU:
-                MenuRequested?.Invoke();
+                // Version 4 packs signed screen coordinates into wParam.
+                MenuRequested?.Invoke((short)(wParam.Value & 0xFFFF), (short)(wParam.Value >> 16 & 0xFFFF));
                 break;
         }
 
         return true;
     }
 
+    private static bool IsAppearanceChange(WPARAM wParam, LPARAM lParam) =>
+        wParam.Value == (nuint)SYSTEM_PARAMETERS_INFO_ACTION.SPI_SETHIGHCONTRAST
+        || (lParam.Value != 0
+            && MemoryMarshal.CreateReadOnlySpanFromNullTerminated((char*)lParam.Value) is "ImmersiveColorSet");
+
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static LRESULT WindowProc(HWND window, uint message, WPARAM wParam, LPARAM lParam) =>
-        s_instance is { } tray && tray.Handle(message, lParam)
+        s_instance is { } tray && tray.Handle(message, wParam, lParam)
             ? new LRESULT(0)
             : PInvoke.DefWindowProc(window, message, wParam, lParam);
 }

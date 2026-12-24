@@ -1,3 +1,5 @@
+using AirpodController.App.Settings;
+using AirpodController.App.Tray;
 using AirpodController.Contracts;
 using AirpodController.Platform.Interop;
 using Microsoft.UI.Xaml;
@@ -8,12 +10,16 @@ public sealed partial class App : Application
 {
     private readonly TrayIcon _tray;
     private readonly IPodSession _session;
-    private MainWindow? _window;
+    private readonly bool _startHidden;
+    private MainWindow? _flyout;
+    private SettingsWindow? _settings;
+    private TrayMenu? _menu;
 
-    public App(TrayIcon tray, IPodSession session)
+    public App(TrayIcon tray, IPodSession session, bool startHidden)
     {
         _tray = tray;
         _session = session;
+        _startHidden = startHidden;
         InitializeComponent();
         DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
 #if MEASURE
@@ -23,13 +29,44 @@ public sealed partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        _window = new MainWindow(_session);
-        _tray.Selected += _window.Toggle;
+        _flyout = new MainWindow(_session);
+        _tray.Selected += _flyout.Toggle;
+        _tray.OpenRequested += _flyout.Open;
+        _tray.MenuRequested += ShowMenu;
 
-        // Phase 0 has no menu yet, so right click quits. Task B1 replaces this.
-        _tray.MenuRequested += Exit;
+        _session.StateChanged += state => _flyout.DispatcherQueue.TryEnqueue(() => UpdateTooltip(state));
+        UpdateTooltip(_session.Current);
 #if MEASURE
-        Measure.Run(_window, Exit);
+        Measure.Run(_flyout, Quit);
+#else
+        if (!_startHidden)
+        {
+            _flyout.Open();
+        }
 #endif
     }
+
+    private void UpdateTooltip(PodState state) => _tray.SetTooltip(TrayText.Tooltip(state));
+
+    // Created on first use: its window costs memory that many sessions never need.
+    private void ShowMenu(int x, int y)
+    {
+        _menu ??= new TrayMenu(_session, new(_flyout!.Open, OpenSettings, Quit));
+        _menu.Show(x, y);
+    }
+
+    private void OpenSettings()
+    {
+        if (_settings is null)
+        {
+            _settings = new SettingsWindow();
+            _settings.Closed += (_, _) => _settings = null;
+        }
+
+        _settings.Activate();
+        WindowHelper.BringToFront(WinRT.Interop.WindowNative.GetWindowHandle(_settings));
+    }
+
+    // Program disposes the tray icon and the session once the message loop ends.
+    private void Quit() => Exit();
 }

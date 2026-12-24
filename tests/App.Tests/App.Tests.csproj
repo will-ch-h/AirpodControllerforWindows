@@ -9,4 +9,9 @@
     <ProjectReference Include="../../src/Contracts/Contracts.csproj" />
     <ProjectReference Include="../../src/Platform/Platform.csproj" />
   </ItemGroup>
+  <!-- App is a self-contained executable and cannot be referenced, so its UI-free files are compiled in here. -->
+  <ItemGroup>
+    <Compile Include="../../src/App/Tray/TrayMenuModel.cs" LinkBase="App" />
+    <Compile Include="../../src/App/Tray/TrayText.cs" LinkBase="App" />
+  </ItemGroup>
 </Project>

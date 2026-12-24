@@ -10,4 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="../Contracts/Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="AirpodController.Platform.Tests" />
+  </ItemGroup>
 </Project>
