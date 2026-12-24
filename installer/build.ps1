@@ -1,6 +1,10 @@
 # Publishes the app and builds its installer into artifacts/installer. Installs nothing.
 param(
-    [string] $Compiler = "$env:ProgramFiles\Inno Setup 7\ISCC.exe"
+    [string] $Compiler = "$env:ProgramFiles\Inno Setup 7\ISCC.exe",
+
+    # Such as 1.2.3 or 1.2.3-beta. The one in Directory.Build.props if left out.
+    [ValidatePattern('^(\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?)?$')]
+    [string] $Version
 )
 
 $ErrorActionPreference = 'Stop'
@@ -20,11 +24,15 @@ if (Test-Path $app) {
 # The Native AOT linker step finds Visual Studio through vswhere.
 $env:PATH += ";${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
 dotnet restore "$root\src\App\App.csproj" --locked-mode
-dotnet publish "$root\src\App\App.csproj" -c Release --no-restore -o $app
+if (-not $Version) {
+    $Version = dotnet msbuild "$root\src\App\App.csproj" -getProperty:Version
+}
 
-& $Compiler "/DSourceDir=$app" "/O$root\artifacts\installer" "$PSScriptRoot\AirpodController.iss"
+dotnet publish "$root\src\App\App.csproj" -c Release --no-restore -o $app "-p:Version=$Version"
 
-Get-ChildItem "$root\artifacts\installer\*-setup.exe" | ForEach-Object {
+& $Compiler "/DSourceDir=$app" "/DAppVersion=$Version" "/O$root\artifacts\installer" "$PSScriptRoot\AirpodController.iss"
+
+Get-ChildItem "$root\artifacts\installer\AirpodController-$Version-setup.exe" | ForEach-Object {
     $hash = (Get-FileHash $_ -Algorithm SHA256).Hash.ToLowerInvariant()
     "$hash  $($_.Name)" | Set-Content "$($_.FullName).sha256"
     "$($_.FullName) ($hash)"

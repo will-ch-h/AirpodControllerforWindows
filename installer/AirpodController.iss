@@ -8,7 +8,11 @@
   #error Pass /DSourceDir=<folder of the published app>
 #endif
 #define AppExe "AirpodController.exe"
-#define AppVersion GetVersionNumbersString(AddBackslash(SourceDir) + AppExe)
+; The name of the version may end in -beta or similar. Windows also wants one that is only numbers.
+#ifndef AppVersion
+  #error Pass /DAppVersion=<version>
+#endif
+#define FileVersion GetVersionNumbersString(AddBackslash(SourceDir) + AppExe)
 
 [Setup]
 AppId={{C2B7C0E1-6B0B-4C0B-9C44-0D2B6C5D8A11}
@@ -17,7 +21,7 @@ AppVersion={#AppVersion}
 AppVerName=AirPods Controller {#AppVersion}
 AppPublisher=AirpodController
 AppPublisherURL=https://github.com/will-ch-h/AirpodControllerforWindows
-VersionInfoVersion={#AppVersion}
+VersionInfoVersion={#FileVersion}
 LicenseFile=..\LICENSE
 ; Fixed, so that setup can never be pointed at a folder that others can write to.
 DefaultDirName={autopf}\AirpodController
