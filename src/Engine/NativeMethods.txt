@@ -1,0 +1,5 @@
+CreateFile
+ReadFile
+WriteFile
+GENERIC_ACCESS_RIGHTS
+CancelIoEx
