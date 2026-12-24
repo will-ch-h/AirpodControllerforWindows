@@ -16,31 +16,49 @@
     </ScrollViewer.KeyboardAccelerators>
     <StackPanel x:Name="Panel" SizeChanged="OnContentSizeChanged">
       <ProgressBar x:Name="Busy" AutomationProperties.Name="Waiting for the AirPods" IsIndeterminate="True" />
-      <StackPanel Padding="16,13,16,16" Spacing="16">
-        <StackPanel>
-          <TextBlock
-              x:Name="DeviceName"
-              AutomationProperties.HeadingLevel="Level1"
-              Style="{ThemeResource SubtitleTextBlockStyle}"
-              TextTrimming="CharacterEllipsis"
-              TextWrapping="NoWrap" />
-          <TextBlock
-              x:Name="Status"
-              AutomationProperties.LiveSetting="Polite"
-              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-              Style="{ThemeResource CaptionTextBlockStyle}" />
-        </StackPanel>
+      <StackPanel Padding="12,9,12,10" Spacing="10">
+        <Grid ColumnSpacing="8">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <StackPanel>
+            <TextBlock
+                x:Name="DeviceName"
+                AutomationProperties.HeadingLevel="Level1"
+                Style="{ThemeResource BodyStrongTextBlockStyle}"
+                TextTrimming="CharacterEllipsis"
+                TextWrapping="NoWrap" />
+            <TextBlock
+                x:Name="Status"
+                AutomationProperties.LiveSetting="Polite"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}" />
+          </StackPanel>
+          <Button
+              Grid.Column="1"
+              Width="32"
+              Height="32"
+              Padding="0"
+              VerticalAlignment="Top"
+              AutomationProperties.Name="Settings"
+              Click="OnSettings"
+              Style="{ThemeResource SubtleButtonStyle}"
+              ToolTipService.ToolTip="Settings">
+            <FontIcon FontSize="16" Glyph="&#xE713;" />
+          </Button>
+        </Grid>
 
         <InfoBar x:Name="Problem" CloseButtonClick="OnProblemClosed" Severity="Warning" />
 
         <!-- Pictures with a ring under each: pods on the left, case on the right. -->
-        <Grid x:Name="Device" RowSpacing="10">
+        <Grid x:Name="Device" RowSpacing="6">
           <Grid.ColumnDefinitions>
             <ColumnDefinition />
             <ColumnDefinition x:Name="CaseColumn" />
           </Grid.ColumnDefinitions>
           <Grid.RowDefinitions>
-            <RowDefinition Height="88" />
+            <RowDefinition Height="60" />
             <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
           <StackPanel
@@ -50,14 +68,14 @@
               Orientation="Horizontal"
               Spacing="8">
             <!-- The pictures show one pod with its tip to the right, so the left one is mirrored. -->
-            <Image x:Name="LeftPod" Height="72" RenderTransformOrigin="0.5,0.5">
+            <Image x:Name="LeftPod" Height="50" RenderTransformOrigin="0.5,0.5">
               <Image.RenderTransform>
                 <ScaleTransform ScaleX="-1" />
               </Image.RenderTransform>
             </Image>
-            <Image x:Name="RightPod" Height="72" />
+            <Image x:Name="RightPod" Height="50" />
           </StackPanel>
-          <Image x:Name="CaseArt" Grid.Column="1" Height="84" HorizontalAlignment="Center" />
+          <Image x:Name="CaseArt" Grid.Column="1" Height="58" HorizontalAlignment="Center" />
           <StackPanel Grid.Row="1" HorizontalAlignment="Center" Orientation="Horizontal" Spacing="20">
             <local:BatteryView x:Name="FirstBattery" />
             <local:BatteryView x:Name="SecondBattery" />
@@ -65,11 +83,11 @@
           <local:BatteryView x:Name="CaseBattery" Grid.Row="1" Grid.Column="1" />
         </Grid>
 
-        <StackPanel x:Name="ModeSection" Spacing="8">
+        <StackPanel x:Name="ModeSection" Spacing="6">
           <TextBlock
               AutomationProperties.HeadingLevel="Level2"
               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-              Style="{ThemeResource BodyStrongTextBlockStyle}"
+              Style="{ThemeResource CaptionTextBlockStyle}"
               Text="Listening Mode" />
           <Grid x:Name="Modes" AutomationProperties.Name="Listening Mode" KeyDown="OnModesKeyDown">
             <Grid.ColumnDefinitions>
@@ -80,7 +98,7 @@
             </Grid.ColumnDefinitions>
             <Border
                 Grid.ColumnSpan="4"
-                Height="52"
+                Height="40"
                 VerticalAlignment="Top"
                 Background="{ThemeResource ControlAltFillColorTertiaryBrush}"
                 BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
@@ -132,12 +150,24 @@
           </Grid>
         </StackPanel>
 
-        <Slider
-            x:Name="AdaptiveLevel"
-            Header="Adaptive level"
-            Maximum="100"
-            Minimum="0"
-            ValueChanged="OnLevelChanged" />
+        <Grid x:Name="LevelRow" ColumnSpacing="16">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition />
+          </Grid.ColumnDefinitions>
+          <TextBlock
+              VerticalAlignment="Center"
+              AutomationProperties.AccessibilityView="Raw"
+              Style="{ThemeResource BodyTextBlockStyle}"
+              Text="Adaptive level" />
+          <Slider
+              x:Name="AdaptiveLevel"
+              Grid.Column="1"
+              AutomationProperties.Name="Adaptive level"
+              Maximum="100"
+              Minimum="0"
+              ValueChanged="OnLevelChanged" />
+        </Grid>
 
         <Grid x:Name="AwarenessRow">
           <Grid.ColumnDefinitions>
@@ -167,23 +197,6 @@
               Toggled="OnAwarenessToggled" />
         </Grid>
       </StackPanel>
-
-      <Border
-          Padding="8"
-          Background="{ThemeResource LayerOnAcrylicFillColorDefaultBrush}"
-          BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-          BorderThickness="0,1,0,0">
-        <Button
-            HorizontalAlignment="Right"
-            AutomationProperties.Name="Settings"
-            Click="OnSettings"
-            Style="{ThemeResource SubtleButtonStyle}">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <FontIcon FontSize="16" Glyph="&#xE713;" />
-            <TextBlock Text="Settings" />
-          </StackPanel>
-        </Button>
-      </Border>
     </StackPanel>
   </ScrollViewer>
 </Window>

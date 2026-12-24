@@ -15,7 +15,7 @@ namespace AirpodController.App.Flyout;
 
 public sealed partial class FlyoutWindow : Window
 {
-    private const int WidthDip = 360;
+    private const int WidthDip = 336;
     private const int MarginDip = 12;
 
     // Clicking the tray icon first takes focus, which hides the flyout, and then reports the click.
@@ -131,7 +131,7 @@ public sealed partial class FlyoutWindow : Window
 
             ShowDevice(view.Device);
             ShowModes(view);
-            AdaptiveLevel.Visibility = ShowIf(view.AdaptiveLevel is not null);
+            LevelRow.Visibility = ShowIf(view.AdaptiveLevel is not null);
             AdaptiveLevel.Value = view.AdaptiveLevel ?? AdaptiveLevel.Value;
             AwarenessRow.Visibility = ShowIf(view.ConversationAwareness is not null);
             Awareness.IsOn = view.ConversationAwareness ?? false;

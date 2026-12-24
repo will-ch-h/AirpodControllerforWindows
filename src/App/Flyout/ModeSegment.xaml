@@ -30,9 +30,9 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="RadioButton">
-          <Grid Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}" RowSpacing="6">
+          <Grid Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}" RowSpacing="4">
             <Grid.RowDefinitions>
-              <RowDefinition Height="52" />
+              <RowDefinition Height="40" />
               <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <VisualStateManager.VisualStateGroups>
