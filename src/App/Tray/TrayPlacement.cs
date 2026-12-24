@@ -40,10 +40,12 @@ internal static class TrayPlacement
         int height = Math.Min(
             (int)Math.Ceiling(content.DesiredSize.Height * scale) + frame, area.Height - (2 * margin));
 
-        int left = area.X + margin;
-        int right = area.X + area.Width - width - margin;
+        // The frame at the sides and the bottom is invisible, so it does not count as distance from the taskbar.
+        int unseen = (outer.Width - inner.Width) / 2;
+        int left = area.X + margin - unseen;
+        int right = area.X + area.Width - width - margin + unseen;
         int top = area.Y + margin;
-        int bottom = area.Y + area.Height - height - margin;
+        int bottom = area.Y + area.Height - height - margin + unseen;
 
         // The icon sits outside the work area on the taskbar's side. In the overflow panel it is inside, and
         // the bottom edge is right then too.
