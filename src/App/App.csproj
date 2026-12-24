@@ -20,6 +20,12 @@
     <IntermediateOutputPath Condition="'$(Measure)' == 'true'">obj/measure/</IntermediateOutputPath>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The DLLs this exe links to come from System32 only, never from its own or the current folder. -->
+    <LinkerArg Include="/DEPENDENTLOADFLAG:0x800" />
+    <!-- Store only the .pdb file name. The full path would publish the builder's user name. -->
+    <LinkerArg Include="/PDBALTPATH:%25_PDB%25" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" PrivateAssets="all" />
   </ItemGroup>

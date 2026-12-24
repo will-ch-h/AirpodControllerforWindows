@@ -58,7 +58,7 @@ public sealed partial class MainWindow : Window
 
     private void Render(PodState state)
     {
-        DeviceName.Text = state.Name ?? "AirPods";
+        DeviceName.Text = Tray.TrayText.CleanName(state.Name);
         Status.Text = $"{state.Link}, left {Percent(state.Left)}, right {Percent(state.Right)}";
     }
 

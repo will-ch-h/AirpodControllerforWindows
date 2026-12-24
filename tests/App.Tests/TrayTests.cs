@@ -113,6 +113,10 @@ public sealed class TrayTests
         Assert.AreEqual(expected, TrayText.CleanName(name));
 
     [TestMethod]
+    public void Name_made_of_stacked_marks_is_replaced() =>
+        Assert.AreEqual("AirPods", TrayText.CleanName("a" + new string('\u0301', 500)));
+
+    [TestMethod]
     public void Long_names_fit_and_never_split_an_emoji()
     {
         PodState state = PodState.Empty with

@@ -41,6 +41,12 @@ public static class TrayText
             end = elements.ElementIndex + elements.GetTextElement().Length;
         }
 
+        // One "character" can be a huge pile of combining marks, which leaves nothing that fits.
+        if (end == 0)
+        {
+            return "AirPods";
+        }
+
         return end == clean.Length ? clean : clean[..end] + "…";
     }
 
