@@ -30,6 +30,10 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
+    <!-- AirPods pictures from the old app. Their origin is unclear: settle that before a public release. -->
+    <Content Include="Assets/*.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Contracts/Contracts.csproj" />
     <ProjectReference Include="../Engine/Engine.csproj" />
     <ProjectReference Include="../Platform/Platform.csproj" />
