@@ -1,0 +1,22 @@
+# Local planning notes and reference material
+/.claude
+
+# Build output
+bin/
+obj/
+artifacts/
+TestResults/
+AppPackages/
+*.binlog
+
+# Editor and user files
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Never commit signing keys
+*.pfx
+*.p12
+*.pvk
+*.snk
