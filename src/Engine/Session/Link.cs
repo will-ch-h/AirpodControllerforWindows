@@ -13,6 +13,7 @@ internal enum LinkStage { Opening, WaitingForHandshake, WaitingForFeatures, Live
 internal sealed class Link(PodDevice device)
 {
     private readonly CancellationTokenSource _stop = new();
+    private bool _wantsKeys;
 
     public PodDevice Device => device;
 
@@ -29,6 +30,16 @@ internal sealed class Link(PodDevice device)
     public LinkStage Stage { get; set; }
 
     public bool HasBattery { get; set; }
+
+    /// <summary>Set once the need for new keys has been decided, so that they are requested at most once.</summary>
+    public bool KeysChecked { get; set; }
+
+    /// <summary>True from asking for keys until they arrive. Also read by the channel's thread.</summary>
+    public bool WantsKeys
+    {
+        get => Volatile.Read(ref _wantsKeys);
+        set => Volatile.Write(ref _wantsKeys, value);
+    }
 
     public void Stop() => _stop.Cancel();
 }

@@ -1,6 +1,8 @@
 using System.Threading.Channels;
 using AirpodController.Contracts;
+using AirpodController.Engine.Ble;
 using AirpodController.Engine.Interop;
+using AirpodController.Engine.Keys;
 using AirpodController.Engine.Transport;
 using AirpodController.Protocol;
 
@@ -12,6 +14,7 @@ namespace AirpodController.Engine.Session;
 /// commands are queued to it, so nothing here needs a lock and events are raised in order. Work that waits runs
 /// outside the loop and queues its result; anything from a connection that has since ended is ignored.
 /// After a failure or a drop it tries again only while Windows lists the device; otherwise it waits for an arrival.
+/// While there is no connection, battery levels come from the AirPods' own broadcasts, if their keys are stored.
 /// </remarks>
 public sealed class PodSession : IPodSession
 {
@@ -31,9 +34,13 @@ public sealed class PodSession : IPodSession
     /// <summary>A connection that lasted this long counts as a success, so a flapping one keeps backing off.</summary>
     private static readonly TimeSpan StableTime = TimeSpan.FromSeconds(10);
 
+    /// <summary>Broadcasts come every few seconds at most. After this much silence the levels are no longer shown.</summary>
+    private static readonly TimeSpan BroadcastLifetime = TimeSpan.FromSeconds(30);
+
     private readonly IDeviceWatcher _watcher;
     private readonly IChannelOpener _opener;
     private readonly IDriverStatus _driver;
+    private readonly KeyStore _keys;
     private readonly TimeProvider _clock;
     private readonly Log _log;
 
@@ -51,7 +58,20 @@ public sealed class PodSession : IPodSession
     private readonly RetryDelay _retryDelay = new();
     private CancellationTokenSource? _retry;
     private bool _suspended;
-    private PodDevice? _lastDevice;
+    private bool _watching;
+
+    /// <summary>The set that the name and model in the state belong to.</summary>
+    private string? _shownSet;
+
+    /// <summary>The sets with stored keys.</summary>
+    private readonly HashSet<string> _knownSets = [];
+    private BroadcastScan? _scan;
+    private bool _scanFailed;
+    private long? _lastBroadcast;
+
+    /// <summary>What was heard since the last connection, to notice keys that have stopped working.</summary>
+    private readonly HashSet<string> _heardSets = [];
+    private bool _heardUnknown;
     private Link? _link;
     private Task _lastLinkWork = Task.CompletedTask;
     private SpeechActivity _speech = SpeechActivity.NotSpeaking;
@@ -62,17 +82,24 @@ public sealed class PodSession : IPodSession
             DriverTransport.CreateWatcher(log),
             DriverTransport.CreateOpener(clock, log),
             new DriverStatus(),
+            KeyStore.ForCurrentUser(log),
             clock,
             log)
     {
     }
 
     internal PodSession(
-        IDeviceWatcher watcher, IChannelOpener opener, IDriverStatus driver, TimeProvider clock, Log log)
+        IDeviceWatcher watcher,
+        IChannelOpener opener,
+        IDriverStatus driver,
+        KeyStore keys,
+        TimeProvider clock,
+        Log log)
     {
         _watcher = watcher;
         _opener = opener;
         _driver = driver;
+        _keys = keys;
         _clock = clock;
         _log = log;
     }
@@ -130,6 +157,7 @@ public sealed class PodSession : IPodSession
     public void NotifyResumed() => Post(() =>
     {
         _suspended = false;
+        _scanFailed = false;
         _retryDelay.Reset();
         _ = ReconnectAsync();
 
@@ -148,6 +176,29 @@ public sealed class PodSession : IPodSession
             });
         }
     });
+
+    /// <summary>
+    /// Deletes the stored keys of all AirPods, which ends battery levels from broadcasts. The next connection
+    /// fetches and stores them again. False if the file could not be deleted or the session is not running.
+    /// </summary>
+    public Task<bool> ForgetKeysAsync()
+    {
+        TaskCompletionSource<bool> done = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        return _started != 0 && Post(Forget) ? done.Task : Task.FromResult(false);
+
+        void Forget()
+        {
+            _knownSets.Clear();
+            if (_link is { } link)
+            {
+                // An answer that is already on its way must not bring them back.
+                link.KeysChecked = true;
+                link.WantsKeys = false;
+            }
+
+            done.TrySetResult(_keys.Clear());
+        }
+    }
 
     /// <summary>
     /// Disconnects, raises the last events, and waits for the channel to close, for about 2 seconds at most. Do not
@@ -209,6 +260,9 @@ public sealed class PodSession : IPodSession
             try
             {
                 work();
+
+                // After every action, so that no change of state can leave it running, or not running, by mistake.
+                UpdateScan();
             }
             catch (Exception e)
             {
@@ -245,6 +299,8 @@ public sealed class PodSession : IPodSession
             if (_disposed == 0)
             {
                 PublishIdle();
+                LoadKnownSets();
+                _watching = true;
                 _watcher.Changed += change => Post(() => OnDeviceChanged(change));
 
                 // A refusal is logged by the watcher and leaves the session disconnected.
@@ -274,6 +330,7 @@ public sealed class PodSession : IPodSession
             _devices.Remove(change.Device);
             _devices.Insert(0, change.Device);
             _retryDelay.Reset();
+            _scanFailed = false;
             ConnectNext();
             return;
         }
@@ -341,8 +398,8 @@ public sealed class PodSession : IPodSession
     private void Connect(PodDevice device)
     {
         // The name and model shown while connecting must not be another set's.
-        PodState last = device.Equals(_lastDevice) ? _current : PodState.Empty;
-        _lastDevice = device;
+        PodState last = device.SetId == _shownSet ? _current : PodState.Empty;
+        _shownSet = device.SetId;
         Link link = new(device);
         _link = link;
         Publish(last.AfterLinkLost(LinkState.Connecting) with { ContainerId = device.ContainerId });
@@ -409,8 +466,7 @@ public sealed class PodSession : IPodSession
         IPodMessage message = Messages.Decode(bytes);
         switch (message)
         {
-            case BleKeysMessage keys:
-                // Never requested here; task A6 fetches them.
+            case BleKeysMessage keys when !link.WantsKeys:
                 keys.Dispose();
                 return;
             case UnknownMessage:
@@ -422,10 +478,22 @@ public sealed class PodSession : IPodSession
         }
 
         // Holds back a flood from the device instead of letting it fill the memory.
-        _messageRoom.Wait(link.Stopped);
-        if (!Post(() => OnMessage(link, message)))
+        bool queued = false;
+        try
         {
-            _messageRoom.Release();
+            _messageRoom.Wait(link.Stopped);
+            queued = Post(() => OnMessage(link, message));
+            if (!queued)
+            {
+                _messageRoom.Release();
+            }
+        }
+        finally
+        {
+            if (!queued)
+            {
+                (message as IDisposable)?.Dispose();
+            }
         }
     }
 
@@ -451,6 +519,9 @@ public sealed class PodSession : IPodSession
     private void OnMessage(Link link, IPodMessage message)
     {
         _messageRoom.Release();
+
+        // Erases keys however this ends.
+        using IDisposable? secret = message as IDisposable;
         if (link != _link)
         {
             return;
@@ -471,8 +542,16 @@ public sealed class PodSession : IPodSession
                 PublishSpeech(speech.Activity);
                 break;
 
+            case BleKeysMessage keys:
+                StoreKeys(link, keys);
+                break;
+
             default:
                 link.HasBattery |= message is BatteryMessage;
+                if (link.HasBattery && link.Stage == LinkStage.Live)
+                {
+                    RequestKeysIfNeeded(link);
+                }
 
                 // State first, so a caller whose command is confirmed sees the new value.
                 Publish(link.State.Apply(_current, message));
@@ -599,12 +678,186 @@ public sealed class PodSession : IPodSession
         }
 
         _link = null;
+        _scanFailed = false;
         link.Stop();
         Publish(_current.AfterLinkLost(state));
 
         // After the state, as the contract requires.
         PublishSpeech(SpeechActivity.NotSpeaking);
         link.Commands.ForEach(c => c.Finish(CommandResult.NotConnected));
+    }
+
+    /// <summary>Asks for the keys if there are none, or if those we have no longer match what is broadcast.</summary>
+    /// <remarks>Ported from main.cpp:278-287, which asked on every connection.</remarks>
+    private void RequestKeysIfNeeded(Link link)
+    {
+        if (link.KeysChecked)
+        {
+            return;
+        }
+
+        link.KeysChecked = true;
+        string set = link.Device.SetId;
+
+        // Unknown AirPods may well be a stranger's. Then this asks once more than needed, which does no harm.
+        bool outOfDate = _heardUnknown && !_heardSets.Contains(set);
+        _heardUnknown = false;
+        _heardSets.Clear();
+        if (!_knownSets.Contains(set) || outOfDate)
+        {
+            link.WantsKeys = true;
+            Write(link, Commands.RequestBleKeys.ToArray());
+        }
+    }
+
+    private void StoreKeys(Link link, BleKeysMessage keys)
+    {
+        // Asked for once, so a second answer is not from us.
+        if (link.WantsKeys)
+        {
+            link.WantsKeys = false;
+            if (_keys.Save(link.Device.SetId, keys))
+            {
+                _knownSets.Add(link.Device.SetId);
+                _log.Write(LogLevel.Info, Area, "Broadcast keys stored");
+            }
+        }
+    }
+
+    private void LoadKnownSets()
+    {
+        List<PodKeys> stored = _keys.Load();
+        _knownSets.Clear();
+        _knownSets.UnionWith(stored.Select(k => k.SetId));
+        stored.ForEach(k => k.Dispose());
+    }
+
+    /// <summary>Listens exactly while there is no connection and something to recognise.</summary>
+    private void UpdateScan()
+    {
+        bool wanted = _watching && _disposed == 0 && !_suspended && _link is null && _knownSets.Count > 0;
+        if (!wanted)
+        {
+            StopScan();
+        }
+        else if (_scan is null && !_scanFailed)
+        {
+            StartScan();
+        }
+    }
+
+    private void StartScan()
+    {
+        List<PodKeys> stored = _keys.Load();
+        try
+        {
+            // The file may have been deleted or damaged since. The next connection then asks for the keys again.
+            _knownSets.IntersectWith(stored.Select(k => k.SetId));
+            if (_knownSets.Count == 0)
+            {
+                return;
+            }
+
+            BroadcastScan? scan = null;
+            scan = BroadcastScan.TryStart(
+                stored,
+                broadcast => Post(() => OnBroadcast(scan, broadcast)),
+                () => Post(() => OnScanFailed(scan)),
+                _log);
+            _scan = scan;
+
+            // Tried again after the next arrival, dropped connection or resume, not on a timer.
+            _scanFailed = scan is null;
+        }
+        finally
+        {
+            stored.ForEach(k => k.Dispose());
+        }
+    }
+
+    private void StopScan()
+    {
+        if (_scan is { } scan)
+        {
+            _scan = null;
+            scan.Dispose();
+            _heardUnknown |= scan.HeardUnknown;
+            ForgetBroadcast();
+        }
+    }
+
+    private void OnScanFailed(BroadcastScan? scan)
+    {
+        if (scan is not null && scan == _scan)
+        {
+            _log.Write(LogLevel.Info, Area, "Windows stopped listening for broadcasts");
+            _scanFailed = true;
+            StopScan();
+        }
+    }
+
+    private void OnBroadcast(BroadcastScan? scan, Broadcast broadcast)
+    {
+        if (scan is null || scan != _scan)
+        {
+            return;
+        }
+
+        _heardSets.Add(broadcast.SetId);
+
+        // With two sets nearby, stay with the one already shown.
+        bool isFirst = _lastBroadcast is null;
+        if (!isFirst && broadcast.SetId != _shownSet)
+        {
+            return;
+        }
+
+        _lastBroadcast = _clock.GetTimestamp();
+        PodState last = broadcast.SetId == _shownSet ? _current : PodState.Empty with { Link = _current.Link };
+        _shownSet = broadcast.SetId;
+        Publish(PodStateBuilder.Apply(last, broadcast.Message, broadcast.Battery));
+        if (isFirst)
+        {
+            ExpireAfter(BroadcastLifetime, scan);
+        }
+    }
+
+    /// <summary>One wait at a time: when it ends, it either clears the levels or waits for what is left.</summary>
+    private void ExpireAfter(TimeSpan delay, BroadcastScan scan)
+    {
+        _ = WaitAsync();
+
+        async Task WaitAsync()
+        {
+            await Task.Delay(delay, _clock).ConfigureAwait(false);
+            Post(() =>
+            {
+                if (scan != _scan || _lastBroadcast is not { } last)
+                {
+                    return;
+                }
+
+                TimeSpan left = BroadcastLifetime - _clock.GetElapsedTime(last);
+                if (left > TimeSpan.Zero)
+                {
+                    ExpireAfter(left, scan);
+                }
+                else
+                {
+                    ForgetBroadcast();
+                }
+            });
+        }
+    }
+
+    // Old levels must not look current. The name and model stay, as after a dropped connection.
+    private void ForgetBroadcast()
+    {
+        _lastBroadcast = null;
+        if (_current.Source == StateSource.BleBroadcast)
+        {
+            Publish(_current.AfterLinkLost(_current.Link));
+        }
     }
 
     private LinkState IdleState() => _driver.IsDriverMissing() ? LinkState.NoDriver : LinkState.Disconnected;

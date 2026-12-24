@@ -8,7 +8,10 @@ using Windows.Devices.Bluetooth.Advertisement;
 namespace AirpodController.Engine.Ble;
 
 /// <summary>A broadcast from one of the user's own sets.</summary>
-internal readonly record struct Broadcast(string SetId, ProximityMessage Message, BleBattery Battery);
+internal readonly record struct Broadcast(string SetId, ProximityMessage Message, BleBattery Battery)
+{
+    public override string ToString() => $"{nameof(Broadcast)} {{ [redacted] }}";
+}
 
 /// <summary>Listens for broadcasts from known AirPods until disposed. Only listens; never sends anything.</summary>
 /// <remarks>Replaces the scanning in ble/blemanager.cpp:77-118.</remarks>

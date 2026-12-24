@@ -23,6 +23,34 @@ internal sealed class PodStateBuilder
         _ => state,
     };
 
+    /// <summary>
+    /// Adds what a broadcast tells: the model and battery levels. A level it leaves out keeps its last value.
+    /// </summary>
+    /// <remarks>Ported from battery.hpp:157-224 and main.cpp:900-908, without the ear state.</remarks>
+    public static PodState Apply(PodState state, ProximityMessage message, BleBattery battery)
+    {
+        state = state with
+        {
+            Source = StateSource.BleBroadcast,
+            Model = message.Model == PodModel.Unknown ? state.Model : message.Model,
+        };
+        if (state.Model is PodModel.AirPodsMaxLightning or PodModel.AirPodsMaxUsbC or PodModel.AirPodsMax2)
+        {
+            return state with { Headset = battery.Primary ?? battery.Secondary ?? battery.Case ?? state.Headset };
+        }
+
+        (BatteryLevel? left, BatteryLevel? right) =
+            message.IsLeftPrimary ? (battery.Primary, battery.Secondary) : (battery.Secondary, battery.Primary);
+        return state with
+        {
+            Left = left ?? state.Left,
+            Right = right ?? state.Right,
+
+            // A pod outside the case only repeats an old level.
+            Case = (message.IsSenderInCase ? battery.Case : null) ?? state.Case,
+        };
+    }
+
     private static PodState Apply(PodState state, BatteryMessage battery) => state with
     {
         Left = Latest(battery.Left, state.Left),
