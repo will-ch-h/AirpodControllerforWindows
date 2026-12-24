@@ -2,13 +2,17 @@ namespace AirpodController.Contracts;
 
 public enum PauseBehavior { WhenOneRemoved, WhenBothRemoved, Never }
 
+/// <summary>Windows cannot be made to show transparency that is turned off there, so there is no "always on".</summary>
+public enum TransparencyEffects { FollowWindows, Off }
+
 public sealed record AppSettings(
     PauseBehavior Pause = PauseBehavior.WhenOneRemoved,
     bool ResumeOnInsert = true,
     bool SwitchOutputOnConnect = true,
     bool DuckOnSpeech = true,
     bool ShowConnectPopup = true,
-    bool StartWithWindows = false);
+    bool StartWithWindows = false,
+    TransparencyEffects Transparency = TransparencyEffects.FollowWindows);
 
 /// <summary>Implemented by Platform.</summary>
 public interface ISettingsStore

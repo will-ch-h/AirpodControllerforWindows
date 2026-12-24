@@ -1,5 +1,7 @@
 # Local planning notes and reference material
 /.claude
+/tests
+/tools
 
 # Build output
 bin/
