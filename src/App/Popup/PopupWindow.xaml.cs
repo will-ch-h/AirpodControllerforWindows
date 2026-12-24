@@ -4,7 +4,6 @@ using AirpodController.Platform.Interop;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace AirpodController.App.Popup;
 
@@ -45,7 +44,7 @@ public sealed partial class PopupWindow : Window
     internal void Show(string name, DeviceView device)
     {
         DeviceName.Text = name;
-        Picture.Source = new BitmapImage(new Uri($"ms-appx:///Assets/{device.Images.Pod}"));
+        Picture.Source = FlyoutWindow.Load(device.Images.Right, Picture.Height);
         First.Show(device.First);
         Second.Show(device.Second);
         CaseBattery.Show(device.Case?.Level.Percent is null ? null : device.Case with { Prefix = "Case" });

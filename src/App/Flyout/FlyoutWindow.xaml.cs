@@ -127,10 +127,9 @@ public sealed partial class FlyoutWindow : Window
         if (_images != device.Images)
         {
             _images = device.Images;
-            BitmapImage pod = Load(_images.Pod);
-            LeftPod.Source = pod;
-            RightPod.Source = pod;
-            CaseArt.Source = Load(_images.Case);
+            LeftPod.Source = Load(_images.Left, LeftPod.Height);
+            RightPod.Source = Load(_images.Right, RightPod.Height);
+            CaseArt.Source = Load(_images.Case, CaseArt.Height);
         }
 
         LeftPod.Visibility = ShowIf(!device.IsHeadset);
@@ -147,7 +146,13 @@ public sealed partial class FlyoutWindow : Window
         CaseBattery.Show(device.Case);
     }
 
-    private static BitmapImage Load(string file) => new(new Uri($"ms-appx:///Assets/{file}"));
+    /// <summary>Decoded at the size shown, which is sharper than shrinking it later and takes less memory.</summary>
+    internal static BitmapImage? Load(string? file, double height) => file is null ? null : new()
+    {
+        DecodePixelType = DecodePixelType.Logical,
+        DecodePixelHeight = (int)height,
+        UriSource = new Uri($"ms-appx:///Assets/{file}"),
+    };
 
     private void ShowModes(FlyoutView view)
     {

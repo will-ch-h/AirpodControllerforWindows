@@ -2,19 +2,32 @@ using AirpodController.Contracts;
 
 namespace AirpodController.App.Flyout;
 
-/// <summary>Which pictures belong to a model. Ported from enums.h:71-92.</summary>
-internal sealed record PodImages(string Pod, string Case)
+/// <summary>Which pictures belong to a model.</summary>
+/// <param name="Left">Null for a headset, which has one picture.</param>
+/// <param name="Right">The right pod, or the headset.</param>
+/// <param name="Case">Null for a headset, whose case has no battery to show.</param>
+/// <remarks>
+/// From github.com/kavishdevar/librepods, android/app/src/main/res-apple, commit 4589176f7b79. That set has no
+/// headset, so podmax.png is still the old app's.
+/// </remarks>
+internal sealed record PodImages(string? Left, string Right, string? Case)
 {
     public static PodImages For(PodModel model) => model switch
     {
-        PodModel.AirPods3 => new("pod3.png", "pod3_case.png"),
-        PodModel.AirPods4 or PodModel.AirPods4Anc or PodModel.AirPods5 => new("pod3.png", "pod4_case.png"),
-        PodModel.AirPodsPro or PodModel.AirPodsPro2Lightning or PodModel.AirPodsPro2UsbC
-            or PodModel.AirPodsPro3 =>
-            new("podpro.png", "podpro_case.png"),
+        PodModel.AirPods1 => Pair("1"),
+        PodModel.AirPods2 => Pair("2"),
+        PodModel.AirPods3 => Pair("3"),
+        PodModel.AirPods5 => Pair("5"),
+        PodModel.AirPodsPro => Pair("pro_1"),
+        PodModel.AirPodsPro2Lightning or PodModel.AirPodsPro2UsbC => Pair("pro_2"),
+        PodModel.AirPodsPro3 => Pair("pro_3"),
+        PodModel.AirPodsMaxLightning or PodModel.AirPodsMaxUsbC or PodModel.AirPodsMax2 =>
+            new(null, "podmax.png", null),
 
-        // The Max case has no battery, so its picture is never shown.
-        PodModel.AirPodsMaxLightning or PodModel.AirPodsMaxUsbC or PodModel.AirPodsMax2 => new("podmax.png", "pod_case.png"),
-        _ => new("pod.png", "pod_case.png"),
+        // AirPods 4 look the same with and without noise cancellation, and stand in for a model we do not know.
+        _ => Pair("4"),
     };
+
+    private static PodImages Pair(string name) =>
+        new($"airpods_{name}_left.png", $"airpods_{name}_right.png", $"airpods_{name}_case.png");
 }
