@@ -92,26 +92,26 @@
             <x:String>Never</x:String>
           </ComboBox>
         </local:SettingCard>
-        <local:SettingCard x:Name="ResumeCard" Description="Continues when you put the AirPods back in, if this app paused it" Glyph="&#xE768;" Header="Resume media">
+        <local:SettingCard x:Name="ResumeCard" Glyph="&#xE768;" Header="Resume media">
           <ToggleSwitch x:Name="Resume" AutomationProperties.Name="Resume media" Style="{StaticResource CardToggle}" Toggled="OnSettingChanged" />
         </local:SettingCard>
-        <local:SettingCard Description="Needs Conversation Awareness to be on" Glyph="&#xE767;" Header="Lower the volume while I speak">
+        <local:SettingCard Glyph="&#xE767;" Header="Lower the volume while I speak">
           <ToggleSwitch x:Name="Duck" AutomationProperties.Name="Lower the volume while I speak" Style="{StaticResource CardToggle}" Toggled="OnSettingChanged" />
         </local:SettingCard>
 
         <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionHeader}" Text="Connection" />
-        <local:SettingCard Description="Makes them the output device when they connect" Glyph="&#xE7F5;" Header="Switch sound to AirPods">
+        <local:SettingCard Glyph="&#xE7F5;" Header="Switch sound to AirPods when Connected">
           <ToggleSwitch x:Name="SwitchOutput" AutomationProperties.Name="Switch sound to AirPods" Style="{StaticResource CardToggle}" Toggled="OnSettingChanged" />
         </local:SettingCard>
-        <local:SettingCard Description="Shows the battery briefly at the bottom of the screen" Glyph="&#xE8BD;" Header="Show a message when AirPods connect">
+        <local:SettingCard Glyph="&#xE8BD;" Header="Show a message when AirPods connect">
           <ToggleSwitch x:Name="Popup" AutomationProperties.Name="Show a message when AirPods connect" Style="{StaticResource CardToggle}" Toggled="OnSettingChanged" />
         </local:SettingCard>
 
         <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionHeader}" Text="App" />
-        <local:SettingCard Description="Opens quietly in the taskbar corner when you sign in" Glyph="&#xE7E8;" Header="Start with Windows">
+        <local:SettingCard Glyph="&#xE7E8;" Header="Start with Windows">
           <ToggleSwitch x:Name="Startup" AutomationProperties.Name="Start with Windows" Style="{StaticResource CardToggle}" Toggled="OnStartupToggled" />
         </local:SettingCard>
-        <local:SettingCard Description="See-through backgrounds in this app's windows" Glyph="&#xE771;" Header="Transparency effects">
+        <local:SettingCard Glyph="&#xE771;" Header="Transparency effects">
           <ComboBox x:Name="TransparencyChoice" MinWidth="200" AutomationProperties.Name="Transparency effects" SelectionChanged="OnChoiceChanged">
             <x:String>Use Windows setting</x:String>
             <x:String>Off</x:String>

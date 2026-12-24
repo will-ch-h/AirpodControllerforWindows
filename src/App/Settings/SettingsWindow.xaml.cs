@@ -258,7 +258,7 @@ public sealed partial class SettingsWindow : Window
         CommandResult result = await _session.RenameAsync(NameBox.Text.Trim(), CancellationToken.None);
         if (result is CommandResult.Confirmed or CommandResult.SentUnconfirmed)
         {
-            Show(InfoBarSeverity.Success, "New name sent. It appears after the AirPods next connect.");
+            Show(InfoBarSeverity.Success, "New name will take affect next connection.");
         }
         else
         {
