@@ -24,8 +24,8 @@ public sealed class BleKeysMessage : IPodMessage, IDisposable
 
     private BleKeysMessage(ReadOnlySpan<byte> irk, ReadOnlySpan<byte> encryptionKey)
     {
-        _irk = irk.ToArray();
-        _encryptionKey = encryptionKey.ToArray();
+        _irk = CopyPinned(irk);
+        _encryptionKey = CopyPinned(encryptionKey);
     }
 
     /// <summary>Resolves the device's changing addresses. Valid until disposed; never log it.</summary>
@@ -71,6 +71,14 @@ public sealed class BleKeysMessage : IPodMessage, IDisposable
         return IsKey(irk, IrkType) && IsKey(encryptionKey, EncryptionKeyType)
             ? new BleKeysMessage(irk[KeyOffset..], encryptionKey[KeyOffset..])
             : null;
+    }
+
+    // Pinned, so the garbage collector cannot move the key and leave a copy that Dispose never erases.
+    private static byte[] CopyPinned(ReadOnlySpan<byte> key)
+    {
+        byte[] copy = GC.AllocateUninitializedArray<byte>(key.Length, pinned: true);
+        key.CopyTo(copy);
+        return copy;
     }
 
     // Type, length as two big-endian bytes, one reserved byte, then the key.
