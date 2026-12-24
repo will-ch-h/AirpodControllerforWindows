@@ -24,6 +24,15 @@ public static class WindowHelper
     /// <summary>Lets another process take focus once. Used when a second launch hands over to the first.</summary>
     public static void AllowForeground(uint processId) => PInvoke.AllowSetForegroundWindow(processId);
 
+    /// <summary>Keeps a window from ever taking focus, even when clicked.</summary>
+    public static void NeverActivate(nint window)
+    {
+        HWND handle = new(window);
+        nint style = PInvoke.GetWindowLongPtr(handle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+        PInvoke.SetWindowLongPtr(
+            handle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, style | (nint)WINDOW_EX_STYLE.WS_EX_NOACTIVATE);
+    }
+
     /// <summary>Makes a window fully transparent while it can still take focus and own a menu.</summary>
     public static void MakeTransparent(nint window)
     {

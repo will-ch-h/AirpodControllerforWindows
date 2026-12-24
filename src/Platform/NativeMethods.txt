@@ -53,3 +53,9 @@ DEVICE_STATE
 PKEY_AudioEndpoint_FormFactor
 EndpointFormFactor
 IAudioEndpointVolume
+PowerRegisterSuspendResumeNotification
+PowerUnregisterSuspendResumeNotification
+DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS
+PBT_APMSUSPEND
+PBT_APMRESUMEAUTOMATIC
+SHQueryUserNotificationState
