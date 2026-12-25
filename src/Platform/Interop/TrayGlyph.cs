@@ -8,16 +8,49 @@ using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace AirpodController.Platform.Interop;
 
-/// <summary>Draws the tray icon from Windows' own icon font, in the colour the taskbar uses.</summary>
+/// <summary>Makes the tray icon: a picture, or a glyph from Windows' own icon font in the taskbar's colour.</summary>
 internal static unsafe class TrayGlyph
 {
     private const string Font = "Segoe Fluent Icons";
     private const char Headphones = '\uE7F6';
 
+    /// <summary>The width and height of a tray icon now, in pixels.</summary>
+    public static int Size =>
+        PInvoke.GetSystemMetricsForDpi(SYSTEM_METRICS_INDEX.SM_CXSMICON, PInvoke.GetDpiForSystem());
+
+    /// <summary>The caller owns the icon and must destroy it. Null on failure.</summary>
+    /// <param name="pixels">A square, rows from the top, each pixel 0xAARRGGBB.</param>
+    public static HICON Create(ReadOnlySpan<uint> pixels)
+    {
+        int size = (int)Math.Sqrt(pixels.Length);
+        if (size == 0 || size * size != pixels.Length)
+        {
+            return HICON.Null;
+        }
+
+        HBITMAP mask = PInvoke.CreateBitmap(size, size, 1, 1, null);
+        HBITMAP colour;
+        fixed (uint* first = pixels)
+        {
+            colour = PInvoke.CreateBitmap(size, size, 1, 32, first);
+        }
+
+        try
+        {
+            ICONINFO icon = new() { fIcon = true, hbmMask = mask, hbmColor = colour };
+            return mask.IsNull || colour.IsNull ? HICON.Null : PInvoke.CreateIconIndirect(&icon);
+        }
+        finally
+        {
+            PInvoke.DeleteObject(mask);
+            PInvoke.DeleteObject(colour);
+        }
+    }
+
     /// <summary>The caller owns the icon and must destroy it. Null on failure.</summary>
     public static HICON Create()
     {
-        int size = PInvoke.GetSystemMetricsForDpi(SYSTEM_METRICS_INDEX.SM_CXSMICON, PInvoke.GetDpiForSystem());
+        int size = Size;
         BITMAPINFO info = new()
         {
             bmiHeader = new()

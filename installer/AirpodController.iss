@@ -37,6 +37,7 @@ AppMutex=AirpodController.Running
 CloseApplications=no
 ; The app's own settings and sign-in entry belong to the user, and are cleaned up below.
 UsedUserAreasWarning=no
+SetupIconFile=..\src\App\Assets\app.ico
 UninstallDisplayIcon={app}\{#AppExe}
 OutputBaseFilename=AirpodController-{#AppVersion}-setup
 Compression=lzma2/max

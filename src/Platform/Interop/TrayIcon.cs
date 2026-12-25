@@ -32,6 +32,7 @@ public sealed unsafe class TrayIcon : IDisposable
     private string _tooltip;
     private HWND _window;
     private HICON _icon;
+    private uint[]? _picture;
 
     public TrayIcon(string tooltip)
     {
@@ -83,6 +84,12 @@ public sealed unsafe class TrayIcon : IDisposable
     /// <summary>Raised on the tray's thread after <see cref="RequestOpen"/>.</summary>
     public event Action? OpenRequested;
 
+    /// <summary>Raised on the tray's thread when <see cref="IconSize"/> may have changed.</summary>
+    public event Action? SizeChanged;
+
+    /// <summary>The width and height of the icon, in pixels.</summary>
+    public static int IconSize => TrayGlyph.Size;
+
     /// <summary>False until Explorer accepts the icon, for example early in sign-in.</summary>
     public bool IsVisible { get; private set; }
 
@@ -98,6 +105,17 @@ public sealed unsafe class TrayIcon : IDisposable
         {
             _tooltip = tooltip;
             IsVisible = Show();
+        }
+    }
+
+    /// <summary>Shows a picture as the icon, or the usual glyph for null.</summary>
+    /// <param name="pixels">A square of <see cref="IconSize"/>, rows from the top, each pixel 0xAARRGGBB.</param>
+    public void SetPicture(uint[]? pixels)
+    {
+        if (!_window.IsNull && pixels != _picture)
+        {
+            _picture = pixels;
+            Redraw();
         }
     }
 
@@ -169,7 +187,12 @@ public sealed unsafe class TrayIcon : IDisposable
     private void Redraw()
     {
         HICON old = _icon;
-        _icon = TrayGlyph.Create();
+        _icon = _picture is null ? HICON.Null : TrayGlyph.Create(_picture);
+        if (_icon.IsNull)
+        {
+            _icon = TrayGlyph.Create();
+        }
+
         IsVisible = Show();
         PInvoke.DestroyIcon(old);
     }
@@ -196,6 +219,7 @@ public sealed unsafe class TrayIcon : IDisposable
                 return true;
             case PInvoke.WM_DPICHANGED:
                 Redraw();
+                SizeChanged?.Invoke();
                 return true;
             case PInvoke.WM_SETTINGCHANGE:
                 // Only theme and contrast changes matter; many unrelated settings also send this message.

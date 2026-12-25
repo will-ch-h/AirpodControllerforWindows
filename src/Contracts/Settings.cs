@@ -12,7 +12,8 @@ public sealed record AppSettings(
     bool DuckOnSpeech = true,
     bool ShowConnectPopup = true,
     bool StartWithWindows = false,
-    TransparencyEffects Transparency = TransparencyEffects.FollowWindows);
+    TransparencyEffects Transparency = TransparencyEffects.FollowWindows,
+    bool ShowPodsInTray = false);
 
 /// <summary>Implemented by Platform.</summary>
 public interface ISettingsStore

@@ -44,6 +44,7 @@ public sealed partial class SettingsWindow : Window
         Transparency.Attach(this, Root, store, "SolidWindowStyle", () => new MicaBackdrop());
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico"));
         SizeToScreen();
 
         VersionCard.Description = typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3) ?? "Unknown";
@@ -128,6 +129,7 @@ public sealed partial class SettingsWindow : Window
         Popup.IsOn = settings.ShowConnectPopup;
         Startup.IsOn = settings.StartWithWindows;
         TransparencyChoice.SelectedIndex = (int)settings.Transparency;
+        TrayPods.IsOn = settings.ShowPodsInTray;
         _rendering = false;
     }
 
@@ -199,7 +201,8 @@ public sealed partial class SettingsWindow : Window
             Duck.IsOn,
             Popup.IsOn,
             Startup.IsOn,
-            (TransparencyEffects)TransparencyChoice.SelectedIndex);
+            (TransparencyEffects)TransparencyChoice.SelectedIndex,
+            TrayPods.IsOn);
         try
         {
             await _store.SaveAsync(settings, CancellationToken.None);

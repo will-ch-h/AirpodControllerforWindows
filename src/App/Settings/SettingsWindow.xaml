@@ -124,6 +124,9 @@
         <local:SettingCard Glyph="&#xE7E8;" Header="Start with Windows">
           <ToggleSwitch x:Name="Startup" AutomationProperties.Name="Start with Windows" Style="{StaticResource CardToggle}" Toggled="OnStartupToggled" />
         </local:SettingCard>
+        <local:SettingCard Glyph="&#xE7F6;" Header="Show connected AirPods as the taskbar icon">
+          <ToggleSwitch x:Name="TrayPods" AutomationProperties.Name="Show connected AirPods as the taskbar icon" Style="{StaticResource CardToggle}" Toggled="OnSettingChanged" />
+        </local:SettingCard>
         <local:SettingCard Glyph="&#xE771;" Header="Transparency effects">
           <ComboBox x:Name="TransparencyChoice" MinWidth="200" AutomationProperties.Name="Transparency effects" SelectionChanged="OnChoiceChanged">
             <x:String>Use Windows setting</x:String>

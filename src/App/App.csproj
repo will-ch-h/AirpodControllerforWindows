@@ -6,6 +6,8 @@
     <!-- The name Windows shows, for example in its list of tray icons. -->
     <AssemblyTitle>AirPods Controller</AssemblyTitle>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- Made by tools/make-icon.ps1. -->
+    <ApplicationIcon>Assets/app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <UseWinUI>true</UseWinUI>
     <WindowsPackageType>None</WindowsPackageType>
@@ -34,6 +36,10 @@
   <ItemGroup>
     <!-- AirPods pictures from the LibrePods projects. Their origin is unclear: settle that before a public release. -->
     <Content Include="Assets/*.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- For the settings window, which does not take it from the exe by itself. -->
+    <Content Update="Assets/app.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Contracts/Contracts.csproj" />

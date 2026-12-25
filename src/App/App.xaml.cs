@@ -26,6 +26,9 @@ public sealed partial class App : Application
     private SettingsWindow? _settings;
     private TrayMenu? _menu;
 
+    /// <summary>What the tray icon shows, or will once loaded. Null for the usual glyph.</summary>
+    private PodImages? _trayImages;
+
     public App(TrayIcon tray, IPodSession session, SettingsStore store, bool startHidden)
     {
         _tray = tray;
@@ -66,6 +69,12 @@ public sealed partial class App : Application
         _tray.MenuRequested += _menu.Show;
 
         _session.StateChanged += state => Post(() => OnState(state));
+        _store.Changed += _ => Post(UpdateTrayPicture);
+        _tray.SizeChanged += () =>
+        {
+            _trayImages = null;
+            UpdateTrayPicture();
+        };
         OnState(_session.Current);
         _ = SyncAutostartAsync();
 #if MEASURE
@@ -85,6 +94,7 @@ public sealed partial class App : Application
     private void OnState(PodState state)
     {
         _tray.SetTooltip(TrayText.Tooltip(state));
+        UpdateTrayPicture();
 
         // Asked first, so a connection that is not announced now is not announced late either.
         bool connected = _popupPolicy.IsDue(state);
@@ -102,6 +112,27 @@ public sealed partial class App : Application
             {
                 _popup.ShowUsedElsewhere(view.Title, device);
             }
+        }
+    }
+
+    private async void UpdateTrayPicture()
+    {
+        PodState state = _session.Current;
+
+        // The model arrives with the name, just after connecting. Without this, the wrong AirPods would flash by.
+        bool known = state.Model != PodModel.Unknown || state.Name is not null;
+        PodImages? wanted = _store.Current.ShowPodsInTray && state.Link == LinkState.Connected && known
+            ? PodImages.For(state.Model) : null;
+        if (wanted == _trayImages)
+        {
+            return;
+        }
+
+        _trayImages = wanted;
+        uint[]? picture = wanted is null ? null : await TrayPicture.LoadAsync(wanted, TrayIcon.IconSize);
+        if (wanted == _trayImages)
+        {
+            _tray.SetPicture(picture);
         }
     }
 
