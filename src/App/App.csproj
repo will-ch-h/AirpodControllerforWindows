@@ -6,7 +6,7 @@
     <!-- The name Windows shows, for example in its list of tray icons. -->
     <AssemblyTitle>AirPods Controller</AssemblyTitle>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <!-- Made by tools/make-icon.ps1. -->
+    <!-- Made by installer/make-icon.ps1. -->
     <ApplicationIcon>Assets/app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <UseWinUI>true</UseWinUI>
