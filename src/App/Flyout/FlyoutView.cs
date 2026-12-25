@@ -80,6 +80,9 @@ internal sealed record FlyoutView
     /// <summary>Null hides the switch.</summary>
     public bool? ConversationAwareness { get; init; }
 
+    /// <summary>Shows the button that connects, even if another device uses the AirPods.</summary>
+    public bool CanConnect { get; init; }
+
     /// <summary>A command is waiting for the AirPods, or they are connecting.</summary>
     public bool IsBusy { get; init; }
 

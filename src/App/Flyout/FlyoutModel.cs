@@ -22,6 +22,7 @@ internal sealed class FlyoutModel
     private PodState? _lastBattery;
     private DateTimeOffset _lastBatteryAt;
     private string? _problem;
+    private bool _connecting;
 
     /// <param name="session">The AirPods.</param>
     /// <param name="post">Runs an action on the UI thread.</param>
@@ -44,6 +45,20 @@ internal sealed class FlyoutModel
         enabled,
         () => _session.SetConversationAwarenessAsync(enabled, CancellationToken.None),
         "change Conversation Awareness");
+
+    /// <summary>True once connected.</summary>
+    public async Task<bool> ConnectAsync()
+    {
+        _connecting = true;
+        _problem = null;
+        Changed?.Invoke();
+        CommandResult result = await _session.ConnectAsync(CancellationToken.None);
+        _connecting = false;
+        bool connected = result == CommandResult.Confirmed;
+        _problem = connected ? null : "Couldn't connect. Check that the AirPods are out of their case and nearby.";
+        Changed?.Invoke();
+        return connected;
+    }
 
     /// <summary>Sends the level once it has stopped changing.</summary>
     public async Task SetLevelAsync(int level)
@@ -118,7 +133,8 @@ internal sealed class FlyoutModel
             SelectedMode = mode,
             AdaptiveLevel = connected && mode == ListeningMode.Adaptive ? _level.Value ?? state.AdaptiveLevel ?? 50 : null,
             ConversationAwareness = connected && state.ConversationAwareness is { } on ? _awareness.Value ?? on : null,
-            IsBusy = state.Link == LinkState.Connecting
+            CanConnect = state.Link == LinkState.Disconnected && !_connecting,
+            IsBusy = state.Link == LinkState.Connecting || _connecting
                 || _mode.Value is not null || _level.Value is not null || _awareness.Value is not null,
             Problem = state.Link == LinkState.NoDriver
                 ? "The Bluetooth driver is missing. Run this app's installer again to add it."
@@ -131,6 +147,7 @@ internal sealed class FlyoutModel
     {
         { Link: LinkState.Connected } => "Connected",
         { Link: LinkState.Connecting } => "Connecting",
+        { UsedElsewhere: true } => "In use by another device",
         { Source: StateSource.BleBroadcast } => "Nearby",
         { Link: LinkState.NoDriver } => "Driver not installed",
         _ => "Not connected",

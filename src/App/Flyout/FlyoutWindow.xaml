@@ -75,6 +75,12 @@
           <local:BatteryView x:Name="CaseBattery" Grid.Row="1" Grid.Column="1" />
         </Grid>
 
+        <Button
+            x:Name="ConnectButton"
+            HorizontalAlignment="Stretch"
+            Click="OnConnect"
+            Content="Connect" />
+
         <StackPanel x:Name="ModeSection" Spacing="6">
           <TextBlock
               AutomationProperties.HeadingLevel="Level2"

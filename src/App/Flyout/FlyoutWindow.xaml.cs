@@ -105,6 +105,7 @@ public sealed partial class FlyoutWindow : Window
             Problem.IsOpen = view.Problem is not null;
 
             ShowDevice(view.Device);
+            ConnectButton.Visibility = ShowIf(view.CanConnect);
             ShowModes(view);
             LevelRow.Visibility = ShowIf(view.AdaptiveLevel is not null);
             AdaptiveLevel.Value = view.AdaptiveLevel ?? AdaptiveLevel.Value;
@@ -201,6 +202,8 @@ public sealed partial class FlyoutWindow : Window
         AppWindow.Hide();
         _openSettings();
     }
+
+    private async void OnConnect(object sender, RoutedEventArgs e) => await _model.ConnectAsync();
 
     private async void OnModeChecked(object sender, RoutedEventArgs e)
     {
