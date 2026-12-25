@@ -44,6 +44,9 @@ public sealed record PodState
     public required LinkState Link { get; init; }
     public required StateSource Source { get; init; }
 
+    /// <summary>True while the AirPods are nearby but connected to something other than this PC.</summary>
+    public bool UsedElsewhere { get; init; }
+
     /// <summary>Links the pods to their audio endpoint. Can be derived from the address, so never log it.</summary>
     public Guid? ContainerId { get; init; }
 
@@ -87,7 +90,7 @@ public sealed record PodState
     /// Leaves out <see cref="Name"/> and <see cref="ContainerId"/>, so a state that reaches a log identifies nobody.
     /// </summary>
     public override string ToString() =>
-        $"{nameof(PodState)} {{ {Link}, {Source}, {Model}, left {Text(Left)} {LeftPlacement}, "
+        $"{nameof(PodState)} {{ {Link}, {Source}, used elsewhere {UsedElsewhere}, {Model}, left {Text(Left)} {LeftPlacement}, "
         + $"right {Text(Right)} {RightPlacement}, case {Text(Case)}, headset {Text(Headset)} {HeadsetPlacement}, mode {Mode}, "
         + $"adaptive {AdaptiveLevel?.ToString(CultureInfo.InvariantCulture) ?? "?"}, "
         + $"awareness {ConversationAwareness?.ToString() ?? "?"}, one bud {OneBudAnc?.ToString() ?? "?"} }}";

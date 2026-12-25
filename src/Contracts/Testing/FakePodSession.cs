@@ -31,6 +31,9 @@ public enum FakeScenario
     /// <summary>Control channel down; battery comes from broadcasts.</summary>
     BleOnly,
 
+    /// <summary>Nearby and connected to another device until asked to connect.</summary>
+    UsedElsewhere,
+
     /// <summary>AirPods Max: one battery, no pods or case.</summary>
     Headset,
 }
@@ -79,6 +82,23 @@ public sealed class FakePodSession : IPodSession
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
         Script = RunAsync();
         return Task.CompletedTask;
+    }
+
+    public async Task<CommandResult> ConnectAsync(CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+        ct.ThrowIfCancellationRequested();
+        if (_current.Link == LinkState.NoDriver)
+        {
+            return CommandResult.NotConnected;
+        }
+
+        if (_current.Link == LinkState.Disconnected)
+        {
+            await LinkUpAsync().ConfigureAwait(false);
+        }
+
+        return CommandResult.Confirmed;
     }
 
     public Task<CommandResult> SetModeAsync(ListeningMode mode, CancellationToken ct) =>
@@ -164,10 +184,12 @@ public sealed class FakePodSession : IPodSession
                 return;
 
             case FakeScenario.BleOnly:
+            case FakeScenario.UsedElsewhere:
                 await Wait().ConfigureAwait(false);
                 Publish(s => s with
                 {
                     Source = StateSource.BleBroadcast,
+                    UsedElsewhere = _scenario == FakeScenario.UsedElsewhere,
                     Name = "My AirPods",
                     Model = PodModel.AirPodsPro2UsbC,
                     Left = new(80, false),
@@ -177,7 +199,7 @@ public sealed class FakePodSession : IPodSession
                 return;
         }
 
-        await ConnectAsync().ConfigureAwait(false);
+        await LinkUpAsync().ConfigureAwait(false);
 
         switch (_scenario)
         {
@@ -210,7 +232,7 @@ public sealed class FakePodSession : IPodSession
                     Publish(s => s with { LeftPlacement = PodPlacement.InCase, RightPlacement = PodPlacement.InCase });
                     await Wait().ConfigureAwait(false);
                     Publish(s => s.AfterLinkLost(LinkState.Disconnected));
-                    await ConnectAsync().ConfigureAwait(false);
+                    await LinkUpAsync().ConfigureAwait(false);
                 }
 
                 break;
@@ -237,7 +259,7 @@ public sealed class FakePodSession : IPodSession
         }
     }
 
-    private async Task ConnectAsync()
+    private async Task LinkUpAsync()
     {
         Publish(s => s.AfterLinkLost(LinkState.Connecting));
         await Wait().ConfigureAwait(false);

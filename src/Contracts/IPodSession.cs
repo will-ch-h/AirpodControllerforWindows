@@ -38,6 +38,12 @@ public interface IPodSession : IAsyncDisposable
 
     Task StartAsync(CancellationToken ct);
 
+    /// <summary>
+    /// Connects now, even if that takes the AirPods from another device. Confirmed once connected; TimedOut or
+    /// NotConnected if it did not work.
+    /// </summary>
+    Task<CommandResult> ConnectAsync(CancellationToken ct);
+
     Task<CommandResult> SetModeAsync(ListeningMode mode, CancellationToken ct);
 
     /// <param name="level">0 to 100.</param>

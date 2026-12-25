@@ -13,7 +13,8 @@ namespace AirpodController.Engine.Session;
 /// Ported from main.cpp:206-328, 486-541 and 595-783. One loop owns all state: device changes, messages, timers and
 /// commands are queued to it, so nothing here needs a lock and events are raised in order. Work that waits runs
 /// outside the loop and queues its result; anything from a connection that has since ended is ignored.
-/// After a failure or a drop it tries again only while Windows lists the device; otherwise it waits for an arrival.
+/// Opening the channel pulls the AirPods away from whatever they are connected to. So it opens one by itself only if
+/// Windows is already connected to them or they are connected to nothing; otherwise only when the user asks.
 /// While there is no connection, battery levels come from the AirPods' own broadcasts, if their keys are stored.
 /// </remarks>
 public sealed class PodSession : IPodSession
@@ -37,7 +38,23 @@ public sealed class PodSession : IPodSession
     /// <summary>Broadcasts come every few seconds at most. After this much silence the levels are no longer shown.</summary>
     private static readonly TimeSpan BroadcastLifetime = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// When another device takes over, the channel can end before Windows notices, so its answer is not trusted yet.
+    /// </summary>
+    private static readonly TimeSpan HandoverTime = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// How long the AirPods must say the same before it counts. They are connected to nothing for a moment while
+    /// they move to another device, and can still say they are connected just after they were.
+    /// </summary>
+    private static readonly TimeSpan FreeTime = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan UsedTime = TimeSpan.FromSeconds(3);
+
+    /// <summary>Failed attempts are repeated for this long after the user asks to connect.</summary>
+    private static readonly TimeSpan RequestTime = TimeSpan.FromSeconds(20);
+
     private readonly IDeviceWatcher _watcher;
+    private readonly IPodConnections _connections;
     private readonly IChannelOpener _opener;
     private readonly IDriverStatus _driver;
     private readonly KeyStore _keys;
@@ -60,6 +77,13 @@ public sealed class PodSession : IPodSession
     private bool _suspended;
     private bool _watching;
 
+    /// <summary>Set while the user waits for a connection.</summary>
+    private ConnectRequest? _request;
+
+    /// <summary>What the last broadcasts said, and since when.</summary>
+    private PodUse _use;
+    private long _useSince;
+
     /// <summary>The set that the name and model in the state belong to.</summary>
     private string? _shownSet;
 
@@ -80,6 +104,7 @@ public sealed class PodSession : IPodSession
     public PodSession(TimeProvider clock, Log log)
         : this(
             DriverTransport.CreateWatcher(log),
+            DriverTransport.CreateConnections(log),
             DriverTransport.CreateOpener(clock, log),
             new DriverStatus(),
             KeyStore.ForCurrentUser(log),
@@ -90,6 +115,7 @@ public sealed class PodSession : IPodSession
 
     internal PodSession(
         IDeviceWatcher watcher,
+        IPodConnections connections,
         IChannelOpener opener,
         IDriverStatus driver,
         KeyStore keys,
@@ -97,6 +123,7 @@ public sealed class PodSession : IPodSession
         Log log)
     {
         _watcher = watcher;
+        _connections = connections;
         _opener = opener;
         _driver = driver;
         _keys = keys;
@@ -130,6 +157,16 @@ public sealed class PodSession : IPodSession
         return ready.Task;
     }
 
+    public async Task<CommandResult> ConnectAsync(CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+        ct.ThrowIfCancellationRequested();
+        TaskCompletionSource<CommandResult> done = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        return _started != 0 && Post(() => Request(done))
+            ? await done.Task.WaitAsync(ct).ConfigureAwait(false)
+            : CommandResult.NotConnected;
+    }
+
     public Task<CommandResult> SetModeAsync(ListeningMode mode, CancellationToken ct) =>
         SendAsync(Commands.TrySetMode(mode, out byte[]? packet) ? packet : null, hasEcho: true, ct);
 
@@ -150,6 +187,7 @@ public sealed class PodSession : IPodSession
     {
         _suspended = true;
         CancelRetry();
+        Answer(CommandResult.NotConnected);
         Drop(LinkState.Disconnected);
     });
 
@@ -209,6 +247,7 @@ public sealed class PodSession : IPodSession
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
         {
             _watcher.Dispose();
+            _connections.Dispose();
             if (Interlocked.Exchange(ref _started, 1) == 0)
             {
                 _stopped.TrySetResult();
@@ -217,6 +256,7 @@ public sealed class PodSession : IPodSession
             Post(() =>
             {
                 CancelRetry();
+                Answer(CommandResult.NotConnected);
                 Drop(LinkState.Disconnected);
             });
             _queue.Writer.TryComplete();
@@ -301,6 +341,7 @@ public sealed class PodSession : IPodSession
                 PublishIdle();
                 LoadKnownSets();
                 _watching = true;
+                _connections.Changed += device => Post(() => OnConnectionChanged(device));
                 _watcher.Changed += change => Post(() => OnDeviceChanged(change));
 
                 // A refusal is logged by the watcher and leaves the session disconnected.
@@ -329,6 +370,7 @@ public sealed class PodSession : IPodSession
             // Something new is worth trying at once, ahead of any device that has been failing.
             _devices.Remove(change.Device);
             _devices.Insert(0, change.Device);
+            _connections.Follow(change.Device);
             _retryDelay.Reset();
             _scanFailed = false;
             ConnectNext();
@@ -336,6 +378,12 @@ public sealed class PodSession : IPodSession
         }
 
         _devices.Remove(change.Device);
+        _connections.Unfollow(change.Device);
+        if (_request is { } request && request.Device.Equals(change.Device))
+        {
+            Answer(CommandResult.NotConnected);
+        }
+
         if (_devices.Count == 0)
         {
             CancelRetry();
@@ -353,17 +401,79 @@ public sealed class PodSession : IPodSession
         }
     }
 
-    /// <summary>Connects to the first device, unless there is a connection, none is present, or the PC sleeps.</summary>
-    private void ConnectNext()
+    private void OnConnectionChanged(PodDevice device)
     {
-        if (_link is null && _devices.Count > 0 && !_suspended && _disposed == 0)
+        if (_devices.Contains(device) && _connections.IsConnected(device))
         {
-            CancelRetry();
-            Connect(_devices[0]);
+            _retryDelay.Reset();
+            ConnectNext();
         }
     }
 
-    private void ScheduleRetry(bool stuck)
+    /// <summary>Connects to the first device that may be, unless there is a connection or the PC sleeps.</summary>
+    private void ConnectNext()
+    {
+        if (_link is null && !_suspended && _disposed == 0 && _devices.Find(MayConnect) is { } device)
+        {
+            CancelRetry();
+            Connect(device);
+        }
+    }
+
+    /// <summary>False if connecting could take the AirPods from another device without the user asking.</summary>
+    private bool MayConnect(PodDevice device) =>
+        (_request is { } request && request.Device.Equals(device))
+        || _connections.IsConnected(device)
+        || (device.SetId == _shownSet && HasSaid(PodUse.Free, FreeTime));
+
+    private bool HasSaid(PodUse use, TimeSpan time) =>
+        _lastBroadcast is not null && _use == use && _clock.GetElapsedTime(_useSince) >= time;
+
+    /// <summary>The user wants a connection now, whatever the AirPods are doing.</summary>
+    private void Request(TaskCompletionSource<CommandResult> done)
+    {
+        if (_link is { Stage: LinkStage.Live })
+        {
+            done.TrySetResult(CommandResult.Confirmed);
+            return;
+        }
+
+        PodDevice? device = _link?.Device ?? _devices.Find(d => d.SetId == _shownSet) ?? _devices.FirstOrDefault();
+        if (device is null || _suspended || _disposed != 0)
+        {
+            done.TrySetResult(CommandResult.NotConnected);
+            return;
+        }
+
+        // A second press replaces the first and answers it.
+        Answer(CommandResult.NotConnected);
+        ConnectRequest request = new(device, done);
+        _request = request;
+        _retryDelay.Reset();
+        ConnectNext();
+        _ = ExpireAsync();
+
+        async Task ExpireAsync()
+        {
+            await Task.Delay(RequestTime, _clock).ConfigureAwait(false);
+            Post(() =>
+            {
+                if (request == _request)
+                {
+                    Answer(CommandResult.TimedOut);
+                }
+            });
+        }
+    }
+
+    private void Answer(CommandResult result)
+    {
+        ConnectRequest? request = _request;
+        _request = null;
+        request?.Done.TrySetResult(result);
+    }
+
+    private void ScheduleRetry(bool stuck, TimeSpan atLeast)
     {
         CancelRetry();
         if (_devices.Count == 0 || _suspended || _disposed != 0)
@@ -372,6 +482,7 @@ public sealed class PodSession : IPodSession
         }
 
         TimeSpan delay = _retryDelay.Next(stuck);
+        delay = delay < atLeast ? atLeast : delay;
         CancellationTokenSource retry = new();
         _retry = retry;
         _ = WaitAsync();
@@ -383,6 +494,7 @@ public sealed class PodSession : IPodSession
             {
                 if (_retry == retry)
                 {
+                    _retry = null;
                     ConnectNext();
                 }
             });
@@ -454,7 +566,7 @@ public sealed class PodSession : IPodSession
         }
 
         Drop(LinkState.Disconnected);
-        ScheduleRetry(stuck);
+        ScheduleRetry(stuck, link.Stage == LinkStage.Live ? HandoverTime : TimeSpan.Zero);
 
         // Last, so that a failing log cannot keep a dead connection.
         _log.Write(LogLevel.Info, Area, $"Disconnected: {reason}");
@@ -564,6 +676,7 @@ public sealed class PodSession : IPodSession
     {
         link.Stage = LinkStage.Live;
         Publish(_current with { Link = LinkState.Connected, Source = StateSource.ControlChannel });
+        Answer(CommandResult.Confirmed);
         Write(link, Commands.Subscribe.ToArray());
         After(StableTime, link, _retryDelay.Reset);
         After(BatteryTimeout, link, () =>
@@ -813,12 +926,31 @@ public sealed class PodSession : IPodSession
         }
 
         _lastBroadcast = _clock.GetTimestamp();
+
+        // In the case they are put away, whatever they still say about a connection.
+        PodUse use = broadcast.Message.IsSenderInCase ? PodUse.Unknown : broadcast.Message.Use;
+        if (isFirst || use != _use)
+        {
+            _use = use;
+            _useSince = _lastBroadcast.Value;
+        }
+
         PodState last = broadcast.SetId == _shownSet ? _current : PodState.Empty with { Link = _current.Link };
         _shownSet = broadcast.SetId;
-        Publish(PodStateBuilder.Apply(last, broadcast.Message, broadcast.Battery));
+        PodDevice? device = _devices.Find(d => d.SetId == broadcast.SetId);
+        Publish(PodStateBuilder.Apply(last, broadcast.Message, broadcast.Battery) with
+        {
+            UsedElsewhere = device is not null && HasSaid(PodUse.Connected, UsedTime) && !_connections.IsConnected(device),
+        });
         if (isFirst)
         {
             ExpireAfter(BroadcastLifetime, scan);
+        }
+
+        // A retry that is already waiting keeps failed attempts apart.
+        if (_retry is null)
+        {
+            ConnectNext();
         }
     }
 
@@ -942,4 +1074,6 @@ public sealed class PodSession : IPodSession
             }
         }
     }
+
+    private sealed record ConnectRequest(PodDevice Device, TaskCompletionSource<CommandResult> Done);
 }
