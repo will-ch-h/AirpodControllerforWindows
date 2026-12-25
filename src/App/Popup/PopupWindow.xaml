@@ -23,11 +23,19 @@
             TextTrimming="CharacterEllipsis"
             TextWrapping="NoWrap" />
         <TextBlock
+            x:Name="Status"
+            AutomationProperties.LiveSetting="Polite"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Style="{ThemeResource CaptionTextBlockStyle}"
-            Text="Connected" />
+            Style="{ThemeResource CaptionTextBlockStyle}" />
       </StackPanel>
+      <Button
+          x:Name="ConnectButton"
+          Grid.Column="2"
+          VerticalAlignment="Center"
+          Click="OnConnect"
+          Content="Connect" />
       <StackPanel
+          x:Name="Batteries"
           Grid.Column="2"
           VerticalAlignment="Center"
           Orientation="Horizontal"

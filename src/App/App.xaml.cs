@@ -87,11 +87,21 @@ public sealed partial class App : Application
         _tray.SetTooltip(TrayText.Tooltip(state));
 
         // Asked first, so a connection that is not announced now is not announced late either.
-        if (_popupPolicy.IsDue(state) && _store.Current.ShowConnectPopup
+        bool connected = _popupPolicy.IsDue(state);
+        bool usedElsewhere = _popupPolicy.IsUsedElsewhereDue(state);
+        if ((connected || usedElsewhere) && _store.Current.ShowConnectPopup
             && _flyout?.AppWindow.IsVisible != true && Interruptions.AreWelcome()
             && _model!.View is { Device: { } device } view)
         {
-            (_popup ??= new PopupWindow(_tray, _store)).Show(view.Title, device);
+            _popup ??= new PopupWindow(_model, _tray, _store);
+            if (connected)
+            {
+                _popup.ShowConnected(view.Title, device);
+            }
+            else
+            {
+                _popup.ShowUsedElsewhere(view.Title, device);
+            }
         }
     }
 
