@@ -1,0 +1,5 @@
+# The hashes in SHA256SUMS and the catalog fail if git changes a line ending.
+*.inf binary
+*.sys binary
+*.cat binary
+SHA256SUMS text eol=lf

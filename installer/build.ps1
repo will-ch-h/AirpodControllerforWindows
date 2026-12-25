@@ -16,6 +16,13 @@ if (-not (Test-Path $Compiler)) {
     throw "Inno Setup 7 was not found at $Compiler. Pass its path with -Compiler."
 }
 
+# The exact driver files that were built and tested. Their source is the harden branch of l2cap-windowsdriver.
+$driver = Join-Path $PSScriptRoot 'driver\package'
+foreach ($line in Get-Content "$driver\SHA256SUMS") {
+    $hash, $name = $line -split '\s+', 2
+    if ((Get-FileHash "$driver\$name" -Algorithm SHA256).Hash -ne $hash) { throw "$name is not the tested driver file." }
+}
+
 # Start empty, so that nothing left from an earlier build can end up in the installer.
 if (Test-Path $app) {
     Remove-Item $app -Recurse -Force

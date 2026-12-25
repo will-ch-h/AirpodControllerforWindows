@@ -1,8 +1,9 @@
 ; Installs the app to Program Files, where standard users cannot replace its files.
 ; Build with installer/build.ps1. Needs Inno Setup 7.
 ;
-; The driver is not included yet. Setup only looks for it, and never changes Secure Boot, Test Mode,
-; certificates or the old LibrePods app.
+; Includes the driver in installer/driver/package. Microsoft has not signed it, so setup offers it only if Windows is
+; already in Test Mode, and then adds one certificate, made on that PC. Setup never changes Secure Boot, Test Mode
+; or the old LibrePods app.
 
 #ifndef SourceDir
   #error Pass /DSourceDir=<folder of the published app>
@@ -55,6 +56,12 @@ Type: filesandordirs; Name: "{app}\Assets"
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
+Source: "driver\Setup-Driver.ps1"; DestDir: "{app}\driver"; Flags: ignoreversion
+Source: "driver\package\L2capBridge.*"; DestDir: "{app}\driver\package"; Flags: ignoreversion
+
+[Tasks]
+Name: "driver"; Description: "Install the AirPods driver, which listening modes and exact battery levels need. This makes Windows trust a certificate created on this PC."; Check: IsTestMode
+
 [Icons]
 Name: "{autoprograms}\AirPods Controller"; Filename: "{app}\{#AppExe}"
 
@@ -74,12 +81,28 @@ Type: files; Name: "{localappdata}\AirpodController\settings.json"
 Type: files; Name: "{localappdata}\AirpodController\settings.json.new"
 Type: files; Name: "{localappdata}\AirpodController\volume.json"
 Type: files; Name: "{localappdata}\AirpodController\taskbar-hint-shown"
+Type: files; Name: "{app}\driver\error.txt"
 Type: dirifempty; Name: "{localappdata}\AirpodController"
 
 [Code]
+const
+  RestartNeeded = 3010;
+
+var
+  DriverNeedsRestart: Boolean;
+
+// Setup never turns Test Mode on: it lowers the security of the whole PC, so it is the user's decision.
+function IsTestMode: Boolean;
+var
+  Options: String;
+begin
+  Result := RegQueryStringValue(HKLM, 'SYSTEM\CurrentControlSet\Control', 'SystemStartOptions', Options)
+    and (Pos('TESTSIGNING', Uppercase(Options)) > 0);
+end;
+
+// The service of the current driver, or of the one before it.
 function IsDriverInstalled: Boolean;
 begin
-  // The service of the current driver, or of the one before it.
   Result := RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\L2capBridge')
     or RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\BthEchoSampleCli');
 end;
@@ -88,9 +111,48 @@ function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoType
   MemoGroupInfo, MemoTasksInfo: String): String;
 begin
   Result := 'Install to:' + NewLine + Space + ExpandConstant('{app}') + NewLine + NewLine + 'AirPods driver:' + NewLine;
-  if IsDriverInstalled then
+  if WizardIsTaskSelected('driver') then
+    Result := Result + Space + 'Will be installed, unless this version already is.'
+  else if IsDriverInstalled then
     Result := Result + Space + 'Already installed. Setup will not change it.'
+  else if IsTestMode then
+    Result := Result + Space + 'Will not be installed. The app cannot control your AirPods without it.'
   else
-    Result := Result + Space + 'Not found. The app will start, but it cannot control your' + NewLine
-      + Space + 'AirPods until the driver is installed.';
+    Result := Result + Space + 'Cannot be installed, because Windows is not in Test Mode. The app' + NewLine
+      + Space + 'will start, but it cannot control your AirPods without the driver.';
+end;
+
+function RunDriverScript(Action: String): Integer;
+begin
+  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\driver\Setup-Driver.ps1') + '" ' + Action,
+    ExpandConstant('{app}\driver'), SW_HIDE, ewWaitUntilTerminated, Result) then
+    Result := 1;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Code: Integer;
+begin
+  if (CurStep = ssPostInstall) and WizardIsTaskSelected('driver') then
+  begin
+    WizardForm.StatusLabel.Caption := 'Installing the AirPods driver...';
+    Code := RunDriverScript('-Install');
+    DriverNeedsRestart := Code = RestartNeeded;
+    if (Code <> 0) and (Code <> RestartNeeded) then
+      SuppressibleMsgBox('The AirPods driver could not be installed. The app is installed, but it may not be able to '
+        + 'control your AirPods. Run setup again to retry.', mbError, MB_OK, IDOK);
+  end;
+end;
+
+function NeedRestart: Boolean;
+begin
+  Result := DriverNeedsRestart;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  // Before the files go, because the script is one of them.
+  if (CurUninstallStep = usUninstall) and (RunDriverScript('-Remove') = 1) then
+    SuppressibleMsgBox('The AirPods driver could not be removed. You can remove it in Device Manager.', mbError, MB_OK, IDOK);
 end;
