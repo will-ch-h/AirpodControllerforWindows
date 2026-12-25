@@ -2,8 +2,8 @@
 param(
     [string] $Compiler = "$env:ProgramFiles\Inno Setup 7\ISCC.exe",
 
-    # Such as 1.2.3 or 1.2.3-beta. The one in Directory.Build.props if left out.
-    [ValidatePattern('^(\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?)?$')]
+    # Such as 1.2.3 or 1.2.3-beta; 1.2 means 1.2.0. The one in Directory.Build.props if left out.
+    [ValidatePattern('^(\d+\.\d+(\.\d+)?(-[0-9A-Za-z.-]+)?)?$')]
     [string] $Version
 )
 
@@ -27,6 +27,9 @@ dotnet restore "$root\src\App\App.csproj" --locked-mode
 if (-not $Version) {
     $Version = dotnet msbuild "$root\src\App\App.csproj" -getProperty:Version
 }
+
+# Always three numbers, in the file name and everywhere else.
+$Version = $Version -replace '^(\d+\.\d+)(?=-|$)', '$1.0'
 
 dotnet publish "$root\src\App\App.csproj" -c Release --no-restore -o $app "-p:Version=$Version"
 
