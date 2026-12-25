@@ -19,8 +19,8 @@ public sealed partial class SettingsWindow : Window
         """
         This app is free software under the GNU General Public License, version 3. It comes with no warranty.
 
-        Based on LibrePods by Kavish Devar and contributors, and on its Windows port, both GPL-3.0.
-        Driver work by Tblob18, based on Microsoft's Bluetooth sample.
+        Inspired by LibrePods by Kavish Devar and contributors lincensed und GPL-3.0.
+        Driver based on Microsoft's Bluetooth sample.
 
         Uses .NET and the Windows App SDK by Microsoft.
 
