@@ -13,7 +13,7 @@ public sealed record AppSettings(
     bool ShowConnectPopup = true,
     bool StartWithWindows = false,
     TransparencyEffects Transparency = TransparencyEffects.FollowWindows,
-    bool ShowPodsInTray = false);
+    bool ShowPodsInTray = true);
 
 /// <summary>Implemented by Platform.</summary>
 public interface ISettingsStore
