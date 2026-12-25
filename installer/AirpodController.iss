@@ -77,10 +77,11 @@ Type: files; Name: "{localappdata}\AirpodController\taskbar-hint-shown"
 Type: dirifempty; Name: "{localappdata}\AirpodController"
 
 [Code]
-{ The service that both the old and the current driver package register. }
 function IsDriverInstalled: Boolean;
 begin
-  Result := RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\BthEchoSampleCli');
+  // The service of the current driver, or of the one before it.
+  Result := RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\L2capBridge')
+    or RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\BthEchoSampleCli');
 end;
 
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo, MemoComponentsInfo,
